@@ -20,4 +20,10 @@ services:
 
 postgres:
   image: postgres:17
-  container: postgres
+  container_name: postgres
+  ports:
+    - "5432:5432"
+  environment:
+    POSTGRES_USER: admin
+    POSTGRES_PASSWORD: admin
+    POSTGRES_DB: bookmark
