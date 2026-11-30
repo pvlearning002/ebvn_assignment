@@ -17,3 +17,7 @@ services:
       - redis
     env_file:
       - .env
+
+postgres:
+  image: postgres:17
+  container: postgres
