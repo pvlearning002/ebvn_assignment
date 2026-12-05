@@ -65,3 +65,10 @@ func (self *responseUtils) GetErrorUrlNotFound() ResponseMessage {
 		Message: self.cfgError.ErrorUrlNotFound,
 	}
 }
+
+func (self *responseUtils) GetErrorHashFailed() ResponseMessage {
+	return ResponseMessage{
+		Title:   self.cfgError.ErrorTitle,
+		Message: self.cfgError.ErrorHashFailed,
+	}
+}

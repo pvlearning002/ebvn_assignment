@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Mock CustomLogger
@@ -195,4 +196,67 @@ func TestGenerateRandomString_ValidCharacters(t *testing.T) {
 	}
 
 	assert.True(t, strings.ToLower(result) == result)
+}
+
+func TestHashString(t *testing.T) {
+	logger := &MockCustomLogger{}
+	utils := NewStringUtils(config.Config{}, config.ConfigError{}, logger).(*stringUtils)
+	plainText := "correct horse battery staple"
+
+	hash, err := utils.HashString(plainText)
+	assert.NoError(t, err)
+	assert.NotEmpty(t, hash)
+	assert.NotEqual(t, plainText, hash)
+	assert.NoError(t, bcrypt.CompareHashAndPassword([]byte(hash), []byte(plainText)))
+	logger.AssertExpectations(t)
+}
+
+func TestHashString_PasswordTooLong(t *testing.T) {
+	cfgError := config.ConfigError{ErrorHashFailed: "hash generation failed"}
+	logger := &MockCustomLogger{}
+	logger.On("WriteLogError", "bcrypt: password length exceeds 72 bytes", mock.Anything).Return().Once()
+	utils := NewStringUtils(config.Config{}, cfgError, logger).(*stringUtils)
+
+	hash, err := utils.HashString(strings.Repeat("x", 73))
+	assert.Empty(t, hash)
+	assert.EqualError(t, err, cfgError.ErrorHashFailed)
+	logger.AssertExpectations(t)
+}
+
+func TestIsEqualsHash(t *testing.T) {
+	logger := &MockCustomLogger{}
+	utils := NewStringUtils(config.Config{}, config.ConfigError{}, logger).(*stringUtils)
+	plainText := "correct horse battery staple"
+	hash, err := utils.HashString(plainText)
+	assert.NoError(t, err)
+
+	equal, err := utils.IsEqualsHash(plainText, hash)
+	assert.NoError(t, err)
+	assert.True(t, equal)
+	logger.AssertExpectations(t)
+}
+
+func TestIsEqualsHash_Mismatch(t *testing.T) {
+	logger := &MockCustomLogger{}
+	logger.On("WriteLogError", "crypto/bcrypt: hashedPassword is not the hash of the given password", mock.Anything).Return().Once()
+	utils := NewStringUtils(config.Config{}, config.ConfigError{}, logger).(*stringUtils)
+	hash, err := utils.HashString("original password")
+	assert.NoError(t, err)
+
+	equal, err := utils.IsEqualsHash("different password", hash)
+	assert.NoError(t, err)
+	assert.False(t, equal)
+	logger.AssertExpectations(t)
+}
+
+func TestIsEqualsHash_InvalidHash(t *testing.T) {
+	cfgError := config.ConfigError{ErrorHashFailed: "hash comparison failed"}
+	logger := &MockCustomLogger{}
+	logger.On("WriteLogError", mock.Anything, mock.Anything).Return().Once()
+	utils := NewStringUtils(config.Config{}, cfgError, logger).(*stringUtils)
+
+	equal, err := utils.IsEqualsHash("password", "not-a-bcrypt-hash")
+	assert.False(t, equal)
+	assert.EqualError(t, err, cfgError.ErrorHashFailed)
+	logger.AssertExpectations(t)
 }

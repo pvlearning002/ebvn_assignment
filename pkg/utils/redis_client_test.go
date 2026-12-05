@@ -101,6 +101,36 @@ func TestGetStringValue_KeyNotFound(t *testing.T) {
 	assert.ErrorIs(t, err, redis.Nil)
 }
 
+type redisGetErrorHook struct{}
+
+func (redisGetErrorHook) DialHook(next redis.DialHook) redis.DialHook { return next }
+
+func (redisGetErrorHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		if cmd.Name() == "get" {
+			return errors.New("GET command failed")
+		}
+		return next(ctx, cmd)
+	}
+}
+
+func (redisGetErrorHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
+}
+
+func TestGetStringValue_GetError(t *testing.T) {
+	server := miniredis.RunT(t)
+	wantError := "Redis key lookup failed"
+	utils := newRedisClientUtilsTest(t, server, config.Config{StringEmpty: "empty"}, config.ConfigError{
+		ErrorRedisKeyNotFound: wantError,
+	})
+	utils.client.AddHook(redisGetErrorHook{})
+
+	got, err := utils.GetStringValue(context.Background(), "key")
+	assert.Equal(t, "empty", got)
+	assert.EqualError(t, err, wantError)
+}
+
 func TestGetStringValue_ConnectionFailure(t *testing.T) {
 	server := miniredis.RunT(t)
 	cfg := config.Config{StringEmpty: "empty"}
@@ -137,4 +167,12 @@ func TestIsRedisContainerRunning(t *testing.T) {
 			assert.Equal(t, tc.want, utils.IsRedisContainerRunning())
 		})
 	}
+}
+
+func TestDockerInspect_CommandNotFound(t *testing.T) {
+	// Point command lookup at an empty directory so the test does not depend on
+	// whether Docker is installed on the machine running the suite.
+	t.Setenv("PATH", t.TempDir())
+	_, err := (&redisClientUtils{}).DockerInspect()
+	assert.Error(t, err)
 }

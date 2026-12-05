@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type StringUtils interface {
@@ -42,4 +43,28 @@ func (self *stringUtils) GenerateRandomString(length int) (string, error) {
 
 	result = result[:length]
 	return result, nil
+}
+
+func (self *stringUtils) HashString(stringValue string) (string, error) {
+	// Implementation for hashing string
+	hashBytes, err := bcrypt.GenerateFromPassword([]byte(stringValue), bcrypt.DefaultCost)
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		return "", errors.New(self.cfgError.ErrorHashFailed)
+	}
+	return string(hashBytes), nil
+}
+
+func (self *stringUtils) IsEqualsHash(stringValue string, hashValue string) (bool, error) {
+	// Implementation for comparing hashed strings
+	err := bcrypt.CompareHashAndPassword([]byte(hashValue), []byte(stringValue))
+	if err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			self.logger.WriteLogError(err.Error())
+			return false, nil
+		}
+		self.logger.WriteLogError(err.Error())
+		return false, errors.New(self.cfgError.ErrorHashFailed)
+	}
+	return true, nil
 }

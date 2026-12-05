@@ -91,16 +91,18 @@ func CreateNewConfigPaths() *ConfigPaths {
 
 /* Error Config */
 type ConfigError struct {
-	ErrorTitle            string `default:"Error" envconfig:"ERROR_TITLE"`
-	ErrorInternalServer   string `default:"Internal Server Error" envconfig:"ERROR_INTERNAL_SERVER"`
-	ErrorInvalidInput     string `default:"Invalid input" envconfig:"ERROR_INVALID_INPUT"`
-	ErrorRedisConnection  string `default:"Redis connection error" envconfig:"ERROR_REDIS_CONNECTION"`
-	ErrorNotFound         string `default:"Not Found" envconfig:"ERROR_NOT_FOUND"`
-	ErrorLengthZero       string `default:"Length of string must be greater than 0" envconfig:"ERROR_LENGTH_ZERO"`
-	ErrorInvalidCode      string `default:"Invalid code" envconfig:"ERROR_INVALID_CODE"`
-	ErrorUrlNotFound      string `default:"URL not found" envconfig:"ERROR_URL_NOT_FOUND"`
-	ErrorProcessing       string `default:"Processing Error" envconfig:"ERROR_PROCESSING"`
-	ErrorRedisKeyNotFound string `default:"Redis key not found" envconfig:"ERROR_REDIS_KEY_NOT_FOUND"`
+	ErrorTitle             string `default:"Error" envconfig:"ERROR_TITLE"`
+	ErrorInternalServer    string `default:"Internal Server Error" envconfig:"ERROR_INTERNAL_SERVER"`
+	ErrorInvalidInput      string `default:"Invalid input" envconfig:"ERROR_INVALID_INPUT"`
+	ErrorRedisConnection   string `default:"Redis connection error" envconfig:"ERROR_REDIS_CONNECTION"`
+	ErrorNotFound          string `default:"Not Found" envconfig:"ERROR_NOT_FOUND"`
+	ErrorLengthZero        string `default:"Length of string must be greater than 0" envconfig:"ERROR_LENGTH_ZERO"`
+	ErrorInvalidCode       string `default:"Invalid code" envconfig:"ERROR_INVALID_CODE"`
+	ErrorUrlNotFound       string `default:"URL not found" envconfig:"ERROR_URL_NOT_FOUND"`
+	ErrorProcessing        string `default:"Processing Error" envconfig:"ERROR_PROCESSING"`
+	ErrorRedisKeyNotFound  string `default:"Redis key not found" envconfig:"ERROR_REDIS_KEY_NOT_FOUND"`
+	ErrorHashFailed        string `default:"Hashing failed" envconfig:"ERROR_HASH_FAILED"`
+	ErrorHashCompareFailed string `default:"Hash comparison failed" envconfig:"ERROR_HASH_COMPARE_FAILED"`
 }
 
 func NewConfigError() (*ConfigError, error) {
@@ -172,7 +174,7 @@ type ConfigRedis struct {
 
 func NewConfigRedis() (*ConfigRedis, error) {
 	cfg := &ConfigRedis{}
-	err := envconfig.Process("config_parameter", cfg)
+	err := envconfig.Process("config_redis", cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -181,6 +183,33 @@ func NewConfigRedis() (*ConfigRedis, error) {
 
 func CreateNewConfigRedis() *ConfigRedis {
 	cfg, err := NewConfigRedis()
+	if err != nil {
+		panic(err)
+	}
+	return cfg
+}
+
+type ConfigPostgres struct {
+	Host     string `default:"localhost" envconfig:"DB_POSTGRES_HOST"`
+	User     string `default:"admin" envconfig:"DB_POSTGRES_USER"`
+	Password string `default:"admin" envconfig:"DB_POSTGRES_PASSWORD"`
+	DBName   string `default:"bookmark" envconfig:"DB_POSTGRES_DBNAME"`
+	Port     int    `default:"5432" envconfig:"DB_POSTGRES_PORT"`
+	SSLMode  string `default:"disable" envconfig:"DB_POSTGRES_SSLMODE"`
+	Timezone string `default:"UTC" envconfig:"DB_POSTGRES_TIMEZONE"`
+}
+
+func NewConfigPostgres() (*ConfigPostgres, error) {
+	cfg := &ConfigPostgres{}
+	err := envconfig.Process("config_postgres", cfg)
+	if err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+func CreateNewConfigPostgres() *ConfigPostgres {
+	cfg, err := NewConfigPostgres()
 	if err != nil {
 		panic(err)
 	}

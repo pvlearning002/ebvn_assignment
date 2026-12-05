@@ -105,6 +105,9 @@ func (self *redisClientUtils) GetStringValue(ctx context.Context, key string) (s
 	if isConnected, err := self.IsRedisConnect(ctx); err == nil && isConnected {
 		result, err := self.client.Get(ctx, key).Result()
 		if err != nil {
+			if errors.Is(err, redis.Nil) {
+				return self.cfg.StringEmpty, redis.Nil
+			}
 			return self.cfg.StringEmpty, errors.New(self.cfgError.ErrorRedisKeyNotFound)
 		}
 		return result, nil

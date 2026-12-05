@@ -120,7 +120,7 @@ func TestGetErrorInvalidInput(t *testing.T) {
 
 func TestGetErrorUrlNotFound(t *testing.T) {
 	cfgError := config.ConfigError{
-		ErrorTitle:      "Error",
+		ErrorTitle:       "Error",
 		ErrorUrlNotFound: "URL not found",
 	}
 	got := NewResponseUtils(cfgError).GetErrorUrlNotFound()
@@ -130,6 +130,25 @@ func TestGetErrorUrlNotFound(t *testing.T) {
 	}
 	if got.Message != cfgError.ErrorUrlNotFound {
 		t.Errorf("Message = %q, want %q", got.Message, cfgError.ErrorUrlNotFound)
+	}
+	if got.Details != nil {
+		t.Errorf("Details = %#v, want nil", got.Details)
+	}
+}
+
+func TestGetErrorHashFailed(t *testing.T) {
+	cfgError := config.ConfigError{
+		ErrorTitle:      "Error",
+		ErrorHashFailed: "hash operation failed",
+	}
+	response := NewResponseUtils(cfgError).(*responseUtils)
+
+	got := response.GetErrorHashFailed()
+	if got.Title != cfgError.ErrorTitle {
+		t.Errorf("Title = %q, want %q", got.Title, cfgError.ErrorTitle)
+	}
+	if got.Message != cfgError.ErrorHashFailed {
+		t.Errorf("Message = %q, want %q", got.Message, cfgError.ErrorHashFailed)
 	}
 	if got.Details != nil {
 		t.Errorf("Details = %#v, want nil", got.Details)
