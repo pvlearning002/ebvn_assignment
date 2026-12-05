@@ -6,8 +6,11 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/api"
+	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 )
 
 func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *config.Config, *config.ConfigPaths, *config.ConfigHealthCheck) {
@@ -22,6 +25,13 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 	cfgHealthCheck := config.CreateNewConfigHealthCheck()
 	cfgParameter := config.CreateNewConfigParameter()
 	cfgRedis := config.ConfigRedis{Address: redisServer.Addr()}
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open integration database: %v", err)
+	}
+	if err := db.AutoMigrate(&model.User{}); err != nil {
+		t.Fatalf("migrate integration database: %v", err)
+	}
 
 	logger := utils.NewLoggerUtils()
 	response := utils.NewResponseUtils(*cfgError)
@@ -38,6 +48,7 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 		&redisUtils,
 		&response,
 		&logger,
+		db,
 	)
 
 	return redisServer, engine, cfg, cfgPaths, cfgHealthCheck

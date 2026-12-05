@@ -11,6 +11,8 @@ import (
 
 type StringUtils interface {
 	GenerateRandomString(length int) (string, error)
+	HashString(stringValue string) (string, error)
+	IsEqualsHash(stringValue string, hashValue string) (bool, error)
 }
 
 type stringUtils struct {

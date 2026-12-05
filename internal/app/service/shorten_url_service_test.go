@@ -27,6 +27,16 @@ func (m *shortenServiceStringUtilsMock) GenerateRandomString(length int) (string
 	return args.String(0), args.Error(1)
 }
 
+func (m *shortenServiceStringUtilsMock) IsEqualsHash(value string, hash string) (bool, error) {
+	args := m.Called(value, hash)
+	return args.Bool(0), args.Error(1)
+}
+
+func (m *shortenServiceStringUtilsMock) HashString(value string) (string, error) {
+	args := m.Called(value)
+	return args.String(0), args.Error(1)
+}
+
 type shortenServiceStorageMock struct{ mock.Mock }
 
 func (m *shortenServiceStorageMock) GetURL(ctx context.Context, key string) (string, error) {
@@ -41,20 +51,28 @@ type shortenServiceLoggerMock struct{ mock.Mock }
 
 func (m *shortenServiceLoggerMock) SetLogLevel(level string) { m.Called(level) }
 func (m *shortenServiceLoggerMock) GetPathFunction(skip ...int) string {
-	return m.Called(skip).String(0)
+	args := append([]interface{}{}, intsToInterfaces(skip)...)
+	return m.Called(args...).String(0)
 }
 func (m *shortenServiceLoggerMock) BuildLogMessage(message string, skip ...int) string {
-	return m.Called(message, skip).String(0)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	return m.Called(args...).String(0)
 }
-func (m *shortenServiceLoggerMock) WriteLogInfo(message string, skip ...int) { m.Called(message, skip) }
+func (m *shortenServiceLoggerMock) WriteLogInfo(message string, skip ...int) {
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
+}
 func (m *shortenServiceLoggerMock) WriteLogError(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
 }
 func (m *shortenServiceLoggerMock) WriteLogDebug(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
 }
 func (m *shortenServiceLoggerMock) WriteLogWarning(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
 }
 
 var _ utils.StringUtils = (*shortenServiceStringUtilsMock)(nil)
@@ -119,7 +137,7 @@ func TestCreateShortenLink_GenerationError(t *testing.T) {
 	stringUtils := new(shortenServiceStringUtilsMock)
 	stringUtils.On("GenerateRandomString", 6).Return("", wantErr).Once()
 	logger := new(shortenServiceLoggerMock)
-	logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Twice()
+	logger.On("WriteLogError", wantErr.Error()).Return().Twice()
 	storage := new(shortenServiceStorageMock)
 
 	got, err := newShortenServiceForTest(storage, stringUtils, logger).CreateShortenLink(ctx, "https://example.com")
@@ -147,7 +165,7 @@ func TestCreateShortenLink_GenerationErrorDuringRetry(t *testing.T) {
 	storage.On("GetURL", ctx, "taken1").Return("https://used.example", nil).Once()
 	logger := new(shortenServiceLoggerMock)
 	// generateKey logs the retry error, then CreateShortenLink logs it again.
-	logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Twice()
+	logger.On("WriteLogError", wantErr.Error()).Return().Twice()
 
 	got, err := newShortenServiceForTest(storage, stringUtils, logger).CreateShortenLink(ctx, "https://example.com")
 	require.ErrorIs(t, err, wantErr)
@@ -169,7 +187,7 @@ func TestCreateShortenLink_StoreError(t *testing.T) {
 	storage.On("GetURL", ctx, "abc123").Return("", nil).Once()
 	storage.On("StoreURL", ctx, "abc123", "https://example.com").Return(wantErr).Once()
 	logger := new(shortenServiceLoggerMock)
-	logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
+	logger.On("WriteLogError", wantErr.Error()).Return().Once()
 
 	got, err := newShortenServiceForTest(storage, stringUtils, logger).CreateShortenLink(ctx, "https://example.com")
 	require.ErrorIs(t, err, wantErr)
@@ -200,7 +218,7 @@ func TestGetUrlByCode(t *testing.T) {
 			storage.On("GetURL", ctx, "abc123").Return(tc.value, tc.getErr).Once()
 			logger := new(shortenServiceLoggerMock)
 			if tc.wantLog {
-				logger.On("WriteLogError", tc.getErr.Error(), mock.Anything).Return().Once()
+				logger.On("WriteLogError", tc.getErr.Error()).Return().Once()
 			}
 
 			got, err := newShortenServiceForTest(storage, new(shortenServiceStringUtilsMock), logger).GetUrlByCode(ctx, "abc123")

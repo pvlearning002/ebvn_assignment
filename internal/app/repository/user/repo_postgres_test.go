@@ -1,4 +1,4 @@
-package repo_user
+package repository_user
 
 import (
 	"regexp"
@@ -42,7 +42,12 @@ func TestUserRepositoryPostgres_CreateUser(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "users"`)).
 		WillReturnRows(sqlmock.NewRows([]string{"order_no"}).AddRow(1))
 
-	require.NoError(t, repo.CreateUser(user))
+	got, err := repo.CreateUser(user)
+	require.NoError(t, err)
+	require.Same(t, user, got)
+	assert.Equal(t, user.ID, got.ID)
+	assert.Equal(t, "alice", got.Username)
+	assert.Equal(t, "alice@example.com", got.Email)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -69,6 +74,61 @@ func TestUserRepositoryPostgres_GetUserByIDNotFound(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}))
 
 	got, err := repo.GetUserByID(id)
+	assert.Nil(t, got)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_GetUserByUsername(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	id := uuid.New()
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
+		WithArgs("alice", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "alice", "alice@example.com"))
+
+	got, err := repo.GetUserByUsername("alice")
+	require.NoError(t, err)
+	assert.Equal(t, googleuuid.UUID(id), got.ID)
+	assert.Equal(t, "alice", got.Username)
+	assert.Equal(t, "alice@example.com", got.Email)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_GetUserByUsernameNotFound(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
+		WithArgs("missing", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}))
+
+	got, err := repo.GetUserByUsername("missing")
+	assert.Nil(t, got)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_Login(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	id := uuid.New()
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 AND password = $2 ORDER BY "users"."id" LIMIT $3`)).
+		WithArgs("alice", "secret", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}).AddRow(id, "alice", "secret", "alice@example.com"))
+
+	got, err := repo.Login("alice", "secret")
+	require.NoError(t, err)
+	assert.Equal(t, googleuuid.UUID(id), got.ID)
+	assert.Equal(t, "alice", got.Username)
+	assert.Equal(t, "secret", got.Password)
+	assert.Equal(t, "alice@example.com", got.Email)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_LoginNotFound(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 AND password = $2 ORDER BY "users"."id" LIMIT $3`)).
+		WithArgs("alice", "wrong", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}))
+
+	got, err := repo.Login("alice", "wrong")
 	assert.Nil(t, got)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	require.NoError(t, mock.ExpectationsWereMet())

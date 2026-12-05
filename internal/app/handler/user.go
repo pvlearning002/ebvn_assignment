@@ -1,0 +1,60 @@
+package handler
+
+import (
+	"net/http"
+
+	gin "github.com/gin-gonic/gin"
+	model "github.com/pvlearning002/ebvn_assignment/internal/app/model"
+	"github.com/pvlearning002/ebvn_assignment/internal/app/service"
+	utils "github.com/pvlearning002/ebvn_assignment/pkg/utils"
+)
+
+type User interface {
+	RegisterUser(c *gin.Context)
+}
+
+type userHandler struct {
+	userService service.User
+	logger      utils.LoggerUtils
+	response    utils.ResponseUtils
+}
+
+func NewUserHandler(userService service.User,
+	logger utils.LoggerUtils, response utils.ResponseUtils) User {
+	return &userHandler{userService: userService, logger: logger, response: response}
+}
+
+// RegisterUser handles the HTTP request for creating a new user.
+// @Summary Create User
+// @Description RegisterUser handles the HTTP request for creating a new user.
+// @Tags user
+// @Accept application/json
+// @Produce application/json
+// @Param input body model.UserRegister true "Input required"
+// @Success 200 {object} model.User
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /v1/users/register [post]
+func (self *userHandler) RegisterUser(c *gin.Context) {
+	// Implementation for creating a new user
+	input := &model.UserRegister{}
+	if err := c.ShouldBindJSON(input); err != nil {
+		self.logger.WriteLogError(err.Error())
+		c.AbortWithStatusJSON(http.StatusBadRequest, self.response.GetInputFieldError(err))
+		return
+	}
+	res, err := self.userService.CreateUser(&model.User{
+		Username: input.Username,
+		Password: input.Password,
+		Email:    input.Email,
+		FName:    input.FName,
+		MName:    input.MName,
+		LName:    input.LName,
+	})
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		c.AbortWithStatusJSON(http.StatusInternalServerError, self.response.GetErrorInternalServer())
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}

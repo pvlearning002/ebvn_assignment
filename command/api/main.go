@@ -2,11 +2,15 @@ package main
 
 // cspell:ignore pvlearning ebvn
 import (
+	"fmt"
+
 	"github.com/google/uuid"
 
 	"github.com/pvlearning002/ebvn_assignment/internal/api"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 )
 
 // @title Bookmark Management API
@@ -22,6 +26,20 @@ func main() {
 	cfgHealthCheck := config.CreateNewConfigHealthCheck()
 	cfgParameter := config.CreateNewConfigParameter()
 	cfgRedis := config.CreateNewConfigRedis()
+	cfgPostgres := config.CreateNewConfigPostgres()
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=%s TimeZone=%s",
+		cfgPostgres.Host,
+		cfgPostgres.User,
+		cfgPostgres.Password,
+		cfgPostgres.DBName,
+		cfgPostgres.Port,
+		cfgPostgres.SSLMode,
+		cfgPostgres.Timezone,
+	)
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	if err != nil {
+		panic(fmt.Errorf("connect to PostgreSQL: %w", err))
+	}
 	logger := utils.NewLoggerUtils()
 	stringUtils := utils.NewStringUtils(*cfg, *cfgError, logger)
 	redisUtils := utils.NewRedisClientUtils(*cfg, *cfgRedis, *cfgError)
@@ -33,7 +51,7 @@ func main() {
 
 	logger.SetLogLevel(cfg.LogLevel)
 
-	engine := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger)
+	engine := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger, db)
 	if err := engine.Start(); err != nil {
 		panic(err)
 	}

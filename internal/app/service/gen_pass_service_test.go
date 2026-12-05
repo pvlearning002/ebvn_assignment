@@ -18,26 +18,49 @@ func (m *genPassStringUtilsMock) GenerateRandomString(length int) (string, error
 	return args.String(0), args.Error(1)
 }
 
+func (m *genPassStringUtilsMock) HashString(value string) (string, error) {
+	args := m.Called(value)
+	return args.String(0), args.Error(1)
+}
+
+func (m *genPassStringUtilsMock) IsEqualsHash(value string, hash string) (bool, error) {
+	args := m.Called(value, hash)
+	return args.Bool(0), args.Error(1)
+}
+
 type genPassLoggerMock struct{ mock.Mock }
 
 func (m *genPassLoggerMock) SetLogLevel(level string) { m.Called(level) }
 func (m *genPassLoggerMock) GetPathFunction(skip ...int) string {
-	return m.Called(skip).String(0)
+	return m.Called(intsToInterfaces(skip)...).String(0)
 }
 func (m *genPassLoggerMock) BuildLogMessage(message string, skip ...int) string {
-	return m.Called(message, skip).String(0)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	return m.Called(args...).String(0)
 }
 func (m *genPassLoggerMock) WriteLogInfo(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
 }
 func (m *genPassLoggerMock) WriteLogError(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
 }
 func (m *genPassLoggerMock) WriteLogDebug(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
 }
 func (m *genPassLoggerMock) WriteLogWarning(message string, skip ...int) {
-	m.Called(message, skip)
+	args := append([]interface{}{message}, intsToInterfaces(skip)...)
+	m.Called(args...)
+}
+
+func intsToInterfaces(values []int) []interface{} {
+	result := make([]interface{}, len(values))
+	for i, value := range values {
+		result[i] = value
+	}
+	return result
 }
 
 var _ utils.StringUtils = (*genPassStringUtilsMock)(nil)
@@ -73,7 +96,7 @@ func TestGeneratePassword_GenerationError(t *testing.T) {
 	stringUtils := new(genPassStringUtilsMock)
 	stringUtils.On("GenerateRandomString", passwordLength).Return("partial", wantErr).Once()
 	logger := new(genPassLoggerMock)
-	logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
+	logger.On("WriteLogError", wantErr.Error()).Return().Once()
 	service := NewGenPass(config.Config{
 		PasswordLengthDefault: passwordLength,
 		StringEmpty:           "",

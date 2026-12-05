@@ -65,11 +65,12 @@ func CreateNewConfigStatus() *ConfigStatus {
 
 /* Status API Paths */
 type ConfigPaths struct {
-	PathSwagger        string `default:"/swagger/*any" envconfig:"PATH_GET_GEN_PASS_SWAGGER"`
-	PathGetGenPass     string `default:"/genpass" envconfig:"PATH_GET_GEN_PASS"`
-	PathGetHealthCheck string `default:"/health" envconfig:"PATH_GET_HEALTH_CHECK"`
-	PathPostShortenURL string `default:"/v1/links/shorten" envconfig:"PATH_POST_SHORTEN_URL"`
-	PathGetURL         string `default:"/v1/links/redirect/:code" envconfig:"PATH_GET_URL"`
+	PathSwagger          string `default:"/swagger/*any" envconfig:"PATH_GET_GEN_PASS_SWAGGER"`
+	PathGetGenPass       string `default:"/genpass" envconfig:"PATH_GET_GEN_PASS"`
+	PathGetHealthCheck   string `default:"/health" envconfig:"PATH_GET_HEALTH_CHECK"`
+	PathPostShortenURL   string `default:"/v1/links/shorten" envconfig:"PATH_POST_SHORTEN_URL"`
+	PathGetURL           string `default:"/v1/links/redirect/:code" envconfig:"PATH_GET_URL"`
+	PathPostUserRegister string `default:"/v1/users/register" envconfig:"PATH_POST_USER_REGISTER"`
 }
 
 func NewConfigPaths() (*ConfigPaths, error) {

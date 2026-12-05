@@ -9,12 +9,14 @@ import (
 	"github.com/pvlearning002/ebvn_assignment/docs"
 	_ "github.com/pvlearning002/ebvn_assignment/docs"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/handler"
-	repository "github.com/pvlearning002/ebvn_assignment/internal/app/repository"
+	"github.com/pvlearning002/ebvn_assignment/internal/app/repository"
+	repository_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
 	service "github.com/pvlearning002/ebvn_assignment/internal/app/service"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
+	"gorm.io/gorm"
 )
 
 type Engine interface {
@@ -34,6 +36,7 @@ type engine struct {
 	redisUtils     *utils.RedisClientUtils
 	response       *utils.ResponseUtils
 	logger         *utils.LoggerUtils
+	db             *gorm.DB
 }
 
 func NewEngine(cfg *config.Config,
@@ -45,7 +48,8 @@ func NewEngine(cfg *config.Config,
 	stringUtils *utils.StringUtils,
 	redisUtils *utils.RedisClientUtils,
 	response *utils.ResponseUtils,
-	logger *utils.LoggerUtils) Engine {
+	logger *utils.LoggerUtils,
+	db *gorm.DB) Engine {
 	app := &engine{
 		app:            gin.Default(),
 		cfg:            cfg,
@@ -58,6 +62,7 @@ func NewEngine(cfg *config.Config,
 		redisUtils:     redisUtils,
 		response:       response,
 		logger:         logger,
+		db:             db,
 	}
 	app.initRoutes()
 	return app
@@ -91,6 +96,13 @@ func (self *engine) initRoutes() {
 	shortenURLService := service.NewShortenURLService(urlStorage, *self.cfg, *self.logger, *self.stringUtils)
 	// Initialize shorten URL handler
 	shortenURLHandler := handler.NewShortenURLHandler(shortenURLService, *self.cfg, *self.cfgError, *self.response, *self.cfgParameter, *self.logger)
+
+	userRepo := repository_user.NewUserRepositoryPostgres(self.db)
+	// Initialize user service
+	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger)
+	// Initialize user handler
+	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response)
+
 	// Register Swagger route
 	self.app.GET(self.cfgPaths.PathSwagger, ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// Register gen pass route
@@ -101,4 +113,6 @@ func (self *engine) initRoutes() {
 	self.app.POST(self.cfgPaths.PathPostShortenURL, shortenURLHandler.CreateShortenLink)
 	// Register redirect route
 	self.app.GET(self.cfgPaths.PathGetURL, shortenURLHandler.RedirectToOriginalURL)
+	// Register user registration route
+	self.app.POST(self.cfgPaths.PathPostUserRegister, userHandler.RegisterUser)
 }
