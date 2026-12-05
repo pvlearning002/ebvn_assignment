@@ -103,7 +103,11 @@ func (self *redisClientUtils) StoreStringValue(ctx context.Context, key, stringV
 
 func (self *redisClientUtils) GetStringValue(ctx context.Context, key string) (string, error) {
 	if isConnected, err := self.IsRedisConnect(ctx); err == nil && isConnected {
-		return self.client.Get(ctx, key).Result()
+		result, err := self.client.Get(ctx, key).Result()
+		if err != nil {
+			return self.cfg.StringEmpty, errors.New(self.cfgError.ErrorRedisKeyNotFound)
+		}
+		return result, nil
 	}
 	return self.cfg.StringEmpty, errors.New(self.cfgError.ErrorRedisConnection)
 

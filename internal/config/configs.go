@@ -91,15 +91,16 @@ func CreateNewConfigPaths() *ConfigPaths {
 
 /* Error Config */
 type ConfigError struct {
-	ErrorTitle           string `default:"Error" envconfig:"ERROR_TITLE"`
-	ErrorInternalServer  string `default:"Internal Server Error" envconfig:"ERROR_INTERNAL_SERVER"`
-	ErrorInvalidInput    string `default:"Invalid input" envconfig:"ERROR_INVALID_INPUT"`
-	ErrorRedisConnection string `default:"Redis connection error" envconfig:"ERROR_REDIS_CONNECTION"`
-	ErrorNotFound        string `default:"Not Found" envconfig:"ERROR_NOT_FOUND"`
-	ErrorLengthZero      string `default:"Length of string must be greater than 0" envconfig:"ERROR_LENGTH_ZERO"`
-	ErrorInvalidCode     string `default:"Invalid code" envconfig:"ERROR_INVALID_CODE"`
-	ErrorUrlNotFound     string `default:"URL not found" envconfig:"ERROR_URL_NOT_FOUND"`
-	ErrorProcessing      string `default:"Processing Error" envconfig:"ERROR_PROCESSING"`
+	ErrorTitle            string `default:"Error" envconfig:"ERROR_TITLE"`
+	ErrorInternalServer   string `default:"Internal Server Error" envconfig:"ERROR_INTERNAL_SERVER"`
+	ErrorInvalidInput     string `default:"Invalid input" envconfig:"ERROR_INVALID_INPUT"`
+	ErrorRedisConnection  string `default:"Redis connection error" envconfig:"ERROR_REDIS_CONNECTION"`
+	ErrorNotFound         string `default:"Not Found" envconfig:"ERROR_NOT_FOUND"`
+	ErrorLengthZero       string `default:"Length of string must be greater than 0" envconfig:"ERROR_LENGTH_ZERO"`
+	ErrorInvalidCode      string `default:"Invalid code" envconfig:"ERROR_INVALID_CODE"`
+	ErrorUrlNotFound      string `default:"URL not found" envconfig:"ERROR_URL_NOT_FOUND"`
+	ErrorProcessing       string `default:"Processing Error" envconfig:"ERROR_PROCESSING"`
+	ErrorRedisKeyNotFound string `default:"Redis key not found" envconfig:"ERROR_REDIS_KEY_NOT_FOUND"`
 }
 
 func NewConfigError() (*ConfigError, error) {

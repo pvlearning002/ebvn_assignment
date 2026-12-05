@@ -11,6 +11,8 @@ coverage.tmp
 # IDE
 .vscode/
 
+.github/skills/
+
 #DEMO
 _func_demo/
 
