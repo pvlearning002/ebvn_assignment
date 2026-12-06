@@ -20,7 +20,7 @@ type Config struct {
 	LogLevel              string `default:"info" envconfig:"LOG_LEVEL"`
 	InstanceID            string `default:"" envconfig:"INSTANCE_ID"`
 	Hostname              string `default:"localhost:8080" envconfig:"APP_HOSTNAME"`
-	BasePath              string `default:"localhost:8080" envconfig:"APP_BASEPATH"`
+	BasePath              string `default:"/" envconfig:"APP_BASEPATH"`
 }
 
 func NewConfig() (*Config, error) {
@@ -93,6 +93,7 @@ func CreateNewConfigPaths() *ConfigPaths {
 /* Error Config */
 type ConfigError struct {
 	ErrorTitle             string `default:"Error" envconfig:"ERROR_TITLE"`
+	ErrorDBTitle           string `default:"Error DB" envconfig:"ERROR_DB_TITLE"`
 	ErrorInternalServer    string `default:"Internal Server Error" envconfig:"ERROR_INTERNAL_SERVER"`
 	ErrorInvalidInput      string `default:"Invalid input" envconfig:"ERROR_INVALID_INPUT"`
 	ErrorRedisConnection   string `default:"Redis connection error" envconfig:"ERROR_REDIS_CONNECTION"`
@@ -104,6 +105,12 @@ type ConfigError struct {
 	ErrorRedisKeyNotFound  string `default:"Redis key not found" envconfig:"ERROR_REDIS_KEY_NOT_FOUND"`
 	ErrorHashFailed        string `default:"Hashing failed" envconfig:"ERROR_HASH_FAILED"`
 	ErrorHashCompareFailed string `default:"Hash comparison failed" envconfig:"ERROR_HASH_COMPARE_FAILED"`
+
+	ErrorDBNotDefined     string `default:"Database error not defined" envconfig:"ERROR_DB_NOT_DEFINED"`
+	ErrorDBNotFromDB      string `default:"This issue is not from the database" envconfig:"ERROR_DB_NOT_FROM_DB"`
+	ErrorDBUsernameExists string `default:"username already exists" envconfig:"ERROR_DB_USERNAME_EXISTS"`
+	ErrorDBEmailExists    string `default:"email already exists" envconfig:"ERROR_DB_EMAIL_EXISTS"`
+	ErrorDBRecordNotFound string `default:"record not found" envconfig:"ERROR_DB_RECORD_NOT_FOUND"`
 }
 
 func NewConfigError() (*ConfigError, error) {

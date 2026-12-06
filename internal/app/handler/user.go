@@ -31,7 +31,7 @@ func NewUserHandler(userService service.User,
 // @Accept application/json
 // @Produce application/json
 // @Param input body model.UserRegister true "Input required"
-// @Success 200 {object} model.User
+// @Success 200 {object} model.UserResponse
 // @Failure 400 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /v1/users/register [post]
@@ -53,8 +53,9 @@ func (self *userHandler) RegisterUser(c *gin.Context) {
 	})
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
-		c.AbortWithStatusJSON(http.StatusInternalServerError, self.response.GetErrorInternalServer())
+		resCode, response := self.response.GetErrorDB(err)
+		c.AbortWithStatusJSON(resCode, response)
 		return
 	}
-	c.JSON(http.StatusOK, res)
+	c.JSON(http.StatusOK, model.NewUserResponse(res))
 }

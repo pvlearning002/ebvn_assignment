@@ -2,6 +2,8 @@ package utils
 
 import (
 	"errors"
+	"net/http"
+	"strings"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -18,6 +20,7 @@ type ResponseUtils interface {
 	GetErrorInternalServer() ResponseMessage
 	GetErrorInvalidInput() ResponseMessage
 	GetErrorUrlNotFound() ResponseMessage
+	GetErrorDB(err error) (responseCode int, response ResponseMessage)
 }
 
 type responseUtils struct {
@@ -70,5 +73,28 @@ func (self *responseUtils) GetErrorHashFailed() ResponseMessage {
 	return ResponseMessage{
 		Title:   self.cfgError.ErrorTitle,
 		Message: self.cfgError.ErrorHashFailed,
+	}
+}
+
+func (self *responseUtils) GetErrorDB(err error) (responseCode int, response ResponseMessage) {
+	errText := strings.ToLower(err.Error())
+	responseCode = http.StatusInternalServerError
+	errMsg := self.cfgError.ErrorDBNotDefined
+
+	switch {
+	case self.cfgError.ErrorDBUsernameExists != "" && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBUsernameExists)):
+		responseCode = http.StatusConflict
+		errMsg = self.cfgError.ErrorDBUsernameExists
+	case self.cfgError.ErrorDBEmailExists != "" && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBEmailExists)):
+		responseCode = http.StatusConflict
+		errMsg = self.cfgError.ErrorDBEmailExists
+	case self.cfgError.ErrorDBRecordNotFound != "" && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBRecordNotFound)):
+		responseCode = http.StatusNotFound
+		errMsg = self.cfgError.ErrorDBRecordNotFound
+	}
+
+	return responseCode, ResponseMessage{
+		Title:   self.cfgError.ErrorDBTitle,
+		Message: errMsg,
 	}
 }

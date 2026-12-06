@@ -1,6 +1,7 @@
 package intergrationtest_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -27,6 +28,11 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 	cfgRedis := config.ConfigRedis{Address: redisServer.Addr()}
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	if err != nil {
+		// mattn/go-sqlite3 is CGO-backed. Keep the integration suite usable in
+		// environments that intentionally build Go with CGO disabled.
+		if strings.Contains(err.Error(), "go-sqlite3 requires cgo to work") {
+			t.Skip("SQLite integration tests require CGO_ENABLED=1 and a C compiler")
+		}
 		t.Fatalf("open integration database: %v", err)
 	}
 	if err := db.AutoMigrate(&model.User{}); err != nil {

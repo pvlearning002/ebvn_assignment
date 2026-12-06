@@ -1,6 +1,7 @@
 package repository_user
 
 import (
+	"errors"
 	"regexp"
 	"testing"
 	"uuid"
@@ -48,6 +49,18 @@ func TestUserRepositoryPostgres_CreateUser(t *testing.T) {
 	assert.Equal(t, user.ID, got.ID)
 	assert.Equal(t, "alice", got.Username)
 	assert.Equal(t, "alice@example.com", got.Email)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_CreateUserError(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	user := &model.User{Username: "alice", Email: "alice@example.com"}
+	wantErr := errors.New("insert failed")
+	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "users"`)).WillReturnError(wantErr)
+
+	got, err := repo.CreateUser(user)
+	assert.Nil(t, got)
+	assert.ErrorIs(t, err, wantErr)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

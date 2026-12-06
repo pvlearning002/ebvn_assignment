@@ -154,3 +154,34 @@ func TestGetErrorHashFailed(t *testing.T) {
 		t.Errorf("Details = %#v, want nil", got.Details)
 	}
 }
+
+func TestGetErrorDB(t *testing.T) {
+	cfg := config.ConfigError{
+		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
+		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
+		ErrorDBRecordNotFound: "record not found",
+	}
+	tests := []struct {
+		name    string
+		err     error
+		code    int
+		message string
+	}{
+		{"username duplicate, case insensitive", errors.New("ERROR: USERNAME ALREADY EXISTS"), 409, cfg.ErrorDBUsernameExists},
+		{"email duplicate", errors.New("email already exists"), 409, cfg.ErrorDBEmailExists},
+		{"record not found", errors.New("record not found"), 404, cfg.ErrorDBRecordNotFound},
+		{"unmapped database error", errors.New("connection refused"), 500, cfg.ErrorDBNotDefined},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			code, got := NewResponseUtils(cfg).GetErrorDB(tc.err)
+			if code != tc.code {
+				t.Errorf("status = %d, want %d", code, tc.code)
+			}
+			want := ResponseMessage{Title: cfg.ErrorDBTitle, Message: tc.message}
+			if got != want {
+				t.Errorf("response = %#v, want %#v", got, want)
+			}
+		})
+	}
+}
