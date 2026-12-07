@@ -19,3 +19,7 @@ docker-build:
 	docker build -t ebvn_test:dev .
 
 swag-run: swag run
+
+generate-rsa-keys:
+	openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+	openssl pkey -in private.pem -pubout -out public.pem
