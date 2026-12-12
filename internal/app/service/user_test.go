@@ -84,36 +84,47 @@ func TestNewUserService(t *testing.T) {
 }
 
 func TestUserService_CreateUser(t *testing.T) {
-	t.Run("hash error", func(t *testing.T) {
-		wantErr := errors.New("hash failed")
-		hasher, repo, logger := new(userServiceStringMock), new(userServiceRepoMock), new(userServiceLoggerMock)
-		hasher.On("HashString", "plain").Return("", wantErr).Once()
-		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
-		got, err := NewUserService(repo, hasher, config.Config{}, logger).CreateUser(&model.User{Password: "plain"})
-		require.Nil(t, got)
-		require.ErrorIs(t, err, wantErr)
-		repo.AssertNotCalled(t, "CreateUser", mock.Anything)
-	})
 	t.Run("repository error", func(t *testing.T) {
 		wantErr := errors.New("insert failed")
 		u := &model.User{Username: "alice", Password: "plain"}
 		hasher, repo, logger := new(userServiceStringMock), new(userServiceRepoMock), new(userServiceLoggerMock)
-		hasher.On("HashString", "plain").Return("hashed", nil).Once()
 		repo.On("CreateUser", u).Return(nil, wantErr).Once()
 		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
 		got, err := NewUserService(repo, hasher, config.Config{}, logger).CreateUser(u)
 		require.Nil(t, got)
 		require.ErrorIs(t, err, wantErr)
-		require.Equal(t, "hashed", u.Password)
+		require.Equal(t, "plain", u.Password)
 	})
 	t.Run("success", func(t *testing.T) {
 		u := &model.User{Username: "alice", Password: "plain"}
 		hasher, repo := new(userServiceStringMock), new(userServiceRepoMock)
-		hasher.On("HashString", "plain").Return("hashed", nil).Once()
 		repo.On("CreateUser", u).Return(u, nil).Once()
 		got, err := NewUserService(repo, hasher, config.Config{}, new(userServiceLoggerMock)).CreateUser(u)
 		require.NoError(t, err)
 		require.Same(t, u, got)
-		require.Equal(t, "hashed", got.Password)
+		require.Equal(t, "plain", got.Password)
+	})
+}
+
+func TestUserService_Login(t *testing.T) {
+	t.Run("repository error", func(t *testing.T) {
+		wantErr := errors.New("login failed")
+		repo, logger := new(userServiceRepoMock), new(userServiceLoggerMock)
+		repo.On("Login", "alice", "secret").Return(nil, wantErr).Once()
+		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
+		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, logger).Login("alice", "secret")
+		require.Nil(t, got)
+		require.ErrorIs(t, err, wantErr)
+		repo.AssertExpectations(t)
+		logger.AssertExpectations(t)
+	})
+	t.Run("success", func(t *testing.T) {
+		want := &model.User{Username: "alice"}
+		repo := new(userServiceRepoMock)
+		repo.On("Login", "alice", "secret").Return(want, nil).Once()
+		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, new(userServiceLoggerMock)).Login("alice", "secret")
+		require.NoError(t, err)
+		require.Same(t, want, got)
+		repo.AssertExpectations(t)
 	})
 }

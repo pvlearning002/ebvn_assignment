@@ -1,21 +1,42 @@
 package repository_user
 
 import (
+	"errors"
 	"uuid"
 
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
+	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	gorm "gorm.io/gorm"
 )
 
 type UserRepositoryPostgresImpl struct {
-	db *gorm.DB
+	db          *gorm.DB
+	logger      utils.LoggerUtils
+	stringUtils utils.StringUtils
 }
 
-func NewUserRepositoryPostgres(db *gorm.DB) UserRepository {
-	return &UserRepositoryPostgresImpl{db: db}
+func NewUserRepositoryPostgres(db *gorm.DB, logger utils.LoggerUtils, stringUtils utils.StringUtils) UserRepository {
+	return &UserRepositoryPostgresImpl{db: db, logger: logger, stringUtils: stringUtils}
+}
+
+func (self *UserRepositoryPostgresImpl) hashPassword(user *model.User) (string, error) {
+	result := ""
+	if user.Password != "" {
+		pwd, err := self.stringUtils.HashString(user.Password)
+		if err != nil {
+			return result, err
+		}
+		result = pwd
+	}
+	return result, nil
 }
 
 func (self *UserRepositoryPostgresImpl) CreateUser(user *model.User) (*model.User, error) {
+	pwd, err := self.hashPassword(user)
+	if err != nil {
+		return nil, err
+	}
+	user.Password = pwd
 	if err := self.db.Create(user).Error; err != nil {
 		return nil, err
 	}
@@ -32,6 +53,11 @@ func (self *UserRepositoryPostgresImpl) GetUserByID(id uuid.UUID) (*model.User, 
 }
 
 func (self *UserRepositoryPostgresImpl) UpdateUser(user *model.User) error {
+	pwd, err := self.hashPassword(user)
+	if err != nil {
+		return err
+	}
+	user.Password = pwd
 	return self.db.Save(user).Error
 }
 
@@ -48,12 +74,19 @@ func (self *UserRepositoryPostgresImpl) GetUserByUsername(username string) (*mod
 	return &user, nil
 }
 
-func (self *UserRepositoryPostgresImpl) Login(username string, password string) (*model.User, error) {
-
+func (self *UserRepositoryPostgresImpl) Login(username, password string) (*model.User, error) {
 	var user model.User
-	err := self.db.Where("username = ? AND password = ?", username, password).First(&user).Error
+	if err := self.db.Where("username = ?", username).First(&user).Error; err != nil {
+		return nil, err
+	}
+
+	matches, err := self.stringUtils.IsEqualsHash(password, user.Password)
 	if err != nil {
 		return nil, err
 	}
+	if !matches {
+		return nil, errors.New("Invalid username or password")
+	}
+
 	return &user, nil
 }

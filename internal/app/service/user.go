@@ -9,6 +9,7 @@ import (
 
 type User interface {
 	CreateUser(user *model.User) (*model.User, error)
+	Login(username, password string) (*model.User, error)
 }
 
 type userService struct {
@@ -26,16 +27,19 @@ func NewUserService(userRepo repo_user.UserRepository,
 }
 
 func (self *userService) CreateUser(user *model.User) (*model.User, error) {
-	hashedPassword, err := self.stringUtils.HashString(user.Password)
-	if err != nil {
-		self.logger.WriteLogError(err.Error())
-		return nil, err
-	}
-	user.Password = hashedPassword
 	createdUser, err := self.userRepo.CreateUser(user)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		return nil, err
 	}
 	return createdUser, nil
+}
+
+func (self *userService) Login(username, password string) (*model.User, error) {
+	user, err := self.userRepo.Login(username, password)
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		return nil, err
+	}
+	return user, nil
 }

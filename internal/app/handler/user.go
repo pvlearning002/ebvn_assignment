@@ -11,6 +11,7 @@ import (
 
 type User interface {
 	RegisterUser(c *gin.Context)
+	LoginUser(c *gin.Context)
 }
 
 type userHandler struct {
@@ -51,6 +52,35 @@ func (self *userHandler) RegisterUser(c *gin.Context) {
 		MName:    input.MName,
 		LName:    input.LName,
 	})
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		resCode, response := self.response.GetErrorDB(err)
+		c.AbortWithStatusJSON(resCode, response)
+		return
+	}
+	c.JSON(http.StatusOK, model.NewUserResponse(res))
+}
+
+// LoginUser handles the HTTP request for user login.
+// @Summary User Login
+// @Description LoginUser handles the HTTP request for user login.
+// @Tags user
+// @Accept application/json
+// @Produce application/json
+// @Param input body model.UserLoginInput true "Input required"
+// @Success 200 {object} model.UserResponse
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /v1/users/login [post]
+func (self *userHandler) LoginUser(c *gin.Context) {
+	// Implementation for user login
+	input := &model.UserLoginInput{}
+	if err := c.ShouldBindJSON(input); err != nil {
+		self.logger.WriteLogError(err.Error())
+		c.AbortWithStatusJSON(http.StatusBadRequest, self.response.GetInputFieldError(err))
+		return
+	}
+	res, err := self.userService.Login(input.Username, input.Password)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		resCode, response := self.response.GetErrorDB(err)

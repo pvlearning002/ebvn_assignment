@@ -15,6 +15,13 @@ definitions:
     - expiration_time
     - url
     type: object
+  model.UserLoginInput:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    type: object
   model.UserRegister:
     properties:
       email:
@@ -171,6 +178,40 @@ paths:
       summary: Create Shortened URL
       tags:
       - link
+  /v1/users/login:
+    post:
+      consumes:
+      - application/json
+      description: LoginUser handles the HTTP request for user login.
+      parameters:
+      - description: Input required
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/model.UserLoginInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: User Login
+      tags:
+      - user
   /v1/users/register:
     post:
       consumes:

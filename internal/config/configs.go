@@ -71,6 +71,7 @@ type ConfigPaths struct {
 	PathPostShortenURL   string `default:"/v1/links/shorten" envconfig:"PATH_POST_SHORTEN_URL"`
 	PathGetURL           string `default:"/v1/links/redirect/:code" envconfig:"PATH_GET_URL"`
 	PathPostUserRegister string `default:"/v1/users/register" envconfig:"PATH_POST_USER_REGISTER"`
+	PathPostUserLogin    string `default:"/v1/users/login" envconfig:"PATH_POST_USER_LOGIN"`
 }
 
 func NewConfigPaths() (*ConfigPaths, error) {
@@ -111,6 +112,7 @@ type ConfigError struct {
 	ErrorDBUsernameExists string `default:"username already exists" envconfig:"ERROR_DB_USERNAME_EXISTS"`
 	ErrorDBEmailExists    string `default:"email already exists" envconfig:"ERROR_DB_EMAIL_EXISTS"`
 	ErrorDBRecordNotFound string `default:"record not found" envconfig:"ERROR_DB_RECORD_NOT_FOUND"`
+	ErrorJWTInvalid       string `default:"Invalid JWT token" envconfig:"ERROR_JWT_INVALID"`
 }
 
 func NewConfigError() (*ConfigError, error) {

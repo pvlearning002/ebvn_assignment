@@ -136,6 +136,15 @@ func TestGetErrorUrlNotFound(t *testing.T) {
 	}
 }
 
+func TestGetErrorJWTInvalid(t *testing.T) {
+	cfgError := config.ConfigError{ErrorTitle: "Error", ErrorJWTInvalid: "invalid token"}
+	got := NewResponseUtils(cfgError).GetErrorJWTInvalid()
+	want := ResponseMessage{Title: cfgError.ErrorTitle, Message: cfgError.ErrorJWTInvalid}
+	if got != want {
+		t.Errorf("response = %#v, want %#v", got, want)
+	}
+}
+
 func TestGetErrorHashFailed(t *testing.T) {
 	cfgError := config.ConfigError{
 		ErrorTitle:      "Error",

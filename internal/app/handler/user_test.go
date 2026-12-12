@@ -27,6 +27,14 @@ func (m *userHandlerServiceMock) CreateUser(u *model.User) (*model.User, error) 
 	return a.Get(0).(*model.User), a.Error(1)
 }
 
+func (m *userHandlerServiceMock) Login(username, password string) (*model.User, error) {
+	a := m.Called(username, password)
+	if a.Get(0) == nil {
+		return nil, a.Error(1)
+	}
+	return a.Get(0).(*model.User), a.Error(1)
+}
+
 type userHandlerLoggerMock struct{ mock.Mock }
 
 func (m *userHandlerLoggerMock) SetLogLevel(s string)               { m.Called(s) }
@@ -90,6 +98,64 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 			require.JSONEq(t, tc.bodyWant, rec.Body.String())
 			s.AssertExpectations(t)
 			l.AssertExpectations(t)
+		})
+	}
+}
+
+func TestUserHandler_LoginUser(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := config.ConfigError{
+		ErrorTitle: "Error", ErrorInvalidInput: "Invalid input",
+		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
+		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
+		ErrorDBRecordNotFound: "record not found",
+	}
+	tests := []struct {
+		name, body string
+		setup      func(*userHandlerServiceMock, *userHandlerLoggerMock)
+		status     int
+		bodyWant   string
+	}{
+		{
+			name: "invalid JSON", body: `{"username":`, status: http.StatusBadRequest,
+			bodyWant: `{"error_title":"Error","message":"Invalid input"}`,
+			setup: func(_ *userHandlerServiceMock, logger *userHandlerLoggerMock) {
+				logger.On("WriteLogError", mock.Anything, mock.Anything).Return().Once()
+			},
+		},
+		{
+			name: "service error", body: `{"username":"alice","password":"secret"}`,
+			status:   http.StatusInternalServerError,
+			bodyWant: `{"error_title":"Database error","message":"Database error not defined"}`,
+			setup: func(s *userHandlerServiceMock, logger *userHandlerLoggerMock) {
+				err := errors.New("login failed")
+				s.On("Login", "alice", "secret").Return(nil, err).Once()
+				logger.On("WriteLogError", err.Error(), mock.Anything).Return().Once()
+			},
+		},
+		{
+			name: "success", body: `{"username":"alice","password":"secret"}`,
+			status:   http.StatusOK,
+			bodyWant: `{"id":"00000000-0000-0000-0000-000000000001","order_no":7,"username":"alice","email":"alice@example.com","first_name":"Alice","middle_name":"","last_name":""}`,
+			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
+				u := &model.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrderNo: 7, Username: "alice", Password: "hashed", Email: "alice@example.com", FName: "Alice"}
+				s.On("Login", "alice", "secret").Return(u, nil).Once()
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, logger := new(userHandlerServiceMock), new(userHandlerLoggerMock)
+			tc.setup(s, logger)
+			rec := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(rec)
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/users/login", strings.NewReader(tc.body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			NewUserHandler(s, logger, utils.NewResponseUtils(cfg)).LoginUser(ctx)
+			require.Equal(t, tc.status, rec.Code)
+			require.JSONEq(t, tc.bodyWant, rec.Body.String())
+			s.AssertExpectations(t)
+			logger.AssertExpectations(t)
 		})
 	}
 }

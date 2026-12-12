@@ -20,6 +20,14 @@ docker-build:
 
 swag-run: swag run
 
+dk-up:
+	docker compose up -d redis
+	docker compose up -d postgres
+
+dk-down:
+	docker compose down redis
+	docker compose down postgres
+
 generate-rsa-keys:
 	openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
 	openssl pkey -in private.pem -pubout -out public.pem

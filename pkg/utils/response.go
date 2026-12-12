@@ -21,6 +21,7 @@ type ResponseUtils interface {
 	GetErrorInvalidInput() ResponseMessage
 	GetErrorUrlNotFound() ResponseMessage
 	GetErrorDB(err error) (responseCode int, response ResponseMessage)
+	GetErrorJWTInvalid() ResponseMessage
 }
 
 type responseUtils struct {
@@ -66,6 +67,13 @@ func (self *responseUtils) GetErrorUrlNotFound() ResponseMessage {
 	return ResponseMessage{
 		Title:   self.cfgError.ErrorTitle,
 		Message: self.cfgError.ErrorUrlNotFound,
+	}
+}
+
+func (self *responseUtils) GetErrorJWTInvalid() ResponseMessage {
+	return ResponseMessage{
+		Title:   self.cfgError.ErrorTitle,
+		Message: self.cfgError.ErrorJWTInvalid,
 	}
 }
 
