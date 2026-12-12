@@ -5,6 +5,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	repo_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -63,6 +64,13 @@ func (m *userServiceStringMock) IsEqualsHash(s, h string) (bool, error) {
 
 type userServiceLoggerMock struct{ mock.Mock }
 
+type userServiceJWTMock struct{ mock.Mock }
+
+func (m *userServiceJWTMock) GenerateJWT(claims jwt.MapClaims) (string, error) {
+	a := m.Called(claims)
+	return a.String(0), a.Error(1)
+}
+
 func (m *userServiceLoggerMock) SetLogLevel(s string)               { m.Called(s) }
 func (m *userServiceLoggerMock) GetPathFunction(skip ...int) string { return m.Called(skip).String(0) }
 func (m *userServiceLoggerMock) BuildLogMessage(s string, skip ...int) string {
@@ -76,9 +84,10 @@ func (m *userServiceLoggerMock) WriteLogWarning(s string, skip ...int) { m.Calle
 var _ repo_user.UserRepository = (*userServiceRepoMock)(nil)
 var _ utils.StringUtils = (*userServiceStringMock)(nil)
 var _ utils.LoggerUtils = (*userServiceLoggerMock)(nil)
+var _ utils.JwtGeneratorUtils = (*userServiceJWTMock)(nil)
 
 func TestNewUserService(t *testing.T) {
-	got := NewUserService(new(userServiceRepoMock), new(userServiceStringMock), config.Config{}, new(userServiceLoggerMock))
+	got := NewUserService(new(userServiceRepoMock), new(userServiceStringMock), config.Config{}, new(userServiceLoggerMock), new(userServiceJWTMock))
 	require.NotNil(t, got)
 	require.IsType(t, &userService{}, got)
 }
@@ -90,7 +99,7 @@ func TestUserService_CreateUser(t *testing.T) {
 		hasher, repo, logger := new(userServiceStringMock), new(userServiceRepoMock), new(userServiceLoggerMock)
 		repo.On("CreateUser", u).Return(nil, wantErr).Once()
 		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
-		got, err := NewUserService(repo, hasher, config.Config{}, logger).CreateUser(u)
+		got, err := NewUserService(repo, hasher, config.Config{}, logger, new(userServiceJWTMock)).CreateUser(u)
 		require.Nil(t, got)
 		require.ErrorIs(t, err, wantErr)
 		require.Equal(t, "plain", u.Password)
@@ -99,7 +108,7 @@ func TestUserService_CreateUser(t *testing.T) {
 		u := &model.User{Username: "alice", Password: "plain"}
 		hasher, repo := new(userServiceStringMock), new(userServiceRepoMock)
 		repo.On("CreateUser", u).Return(u, nil).Once()
-		got, err := NewUserService(repo, hasher, config.Config{}, new(userServiceLoggerMock)).CreateUser(u)
+		got, err := NewUserService(repo, hasher, config.Config{}, new(userServiceLoggerMock), new(userServiceJWTMock)).CreateUser(u)
 		require.NoError(t, err)
 		require.Same(t, u, got)
 		require.Equal(t, "plain", got.Password)
@@ -112,19 +121,45 @@ func TestUserService_Login(t *testing.T) {
 		repo, logger := new(userServiceRepoMock), new(userServiceLoggerMock)
 		repo.On("Login", "alice", "secret").Return(nil, wantErr).Once()
 		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
-		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, logger).Login("alice", "secret")
-		require.Nil(t, got)
+		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, logger, new(userServiceJWTMock)).Login("alice", "secret")
+		require.Empty(t, got)
 		require.ErrorIs(t, err, wantErr)
 		repo.AssertExpectations(t)
 		logger.AssertExpectations(t)
 	})
 	t.Run("success", func(t *testing.T) {
-		want := &model.User{Username: "alice"}
-		repo := new(userServiceRepoMock)
+		want := &model.User{OrderNo: 123, FName: "Alice", LName: "Smith"}
+		repo, jwtGenerator := new(userServiceRepoMock), new(userServiceJWTMock)
 		repo.On("Login", "alice", "secret").Return(want, nil).Once()
-		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, new(userServiceLoggerMock)).Login("alice", "secret")
+		jwtGenerator.On("GenerateJWT", mock.MatchedBy(func(claims jwt.MapClaims) bool {
+			return claims["sub"] == 123 && claims["name"] == "Alice Smith" && claims["iat"] != nil && claims["exp"] != nil
+		})).Return("signed-token", nil).Once()
+		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, new(userServiceLoggerMock), jwtGenerator).Login("alice", "secret")
 		require.NoError(t, err)
-		require.Same(t, want, got)
+		require.Equal(t, "signed-token", got)
 		repo.AssertExpectations(t)
+		jwtGenerator.AssertExpectations(t)
+	})
+	t.Run("nil user", func(t *testing.T) {
+		repo := new(userServiceRepoMock)
+		repo.On("Login", "alice", "secret").Return(nil, nil).Once()
+		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, new(userServiceLoggerMock), new(userServiceJWTMock)).Login("alice", "secret")
+		require.Empty(t, got)
+		require.EqualError(t, err, "invalid username or password")
+		repo.AssertExpectations(t)
+	})
+	t.Run("JWT generation error", func(t *testing.T) {
+		wantErr := errors.New("signing failed")
+		user := &model.User{OrderNo: 123, FName: "Alice", LName: "Smith"}
+		repo, jwtGenerator, logger := new(userServiceRepoMock), new(userServiceJWTMock), new(userServiceLoggerMock)
+		repo.On("Login", "alice", "secret").Return(user, nil).Once()
+		jwtGenerator.On("GenerateJWT", mock.AnythingOfType("jwt.MapClaims")).Return("", wantErr).Once()
+		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
+		got, err := NewUserService(repo, new(userServiceStringMock), config.Config{}, logger, jwtGenerator).Login("alice", "secret")
+		require.Empty(t, got)
+		require.ErrorIs(t, err, wantErr)
+		repo.AssertExpectations(t)
+		jwtGenerator.AssertExpectations(t)
+		logger.AssertExpectations(t)
 	})
 }

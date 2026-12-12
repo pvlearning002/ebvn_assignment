@@ -36,6 +36,7 @@ type engine struct {
 	redisUtils     *utils.RedisClientUtils
 	response       *utils.ResponseUtils
 	logger         *utils.LoggerUtils
+	jwtGenerator   *utils.JwtGeneratorUtils
 	db             *gorm.DB
 }
 
@@ -49,6 +50,7 @@ func NewEngine(cfg *config.Config,
 	redisUtils *utils.RedisClientUtils,
 	response *utils.ResponseUtils,
 	logger *utils.LoggerUtils,
+	jwtGenerator *utils.JwtGeneratorUtils,
 	db *gorm.DB) Engine {
 	app := &engine{
 		app:            gin.Default(),
@@ -62,6 +64,7 @@ func NewEngine(cfg *config.Config,
 		redisUtils:     redisUtils,
 		response:       response,
 		logger:         logger,
+		jwtGenerator:   jwtGenerator,
 		db:             db,
 	}
 	app.initRoutes()
@@ -99,7 +102,7 @@ func (self *engine) initRoutes() {
 
 	userRepo := repository_user.NewUserRepositoryPostgres(self.db, *self.logger, *self.stringUtils)
 	// Initialize user service
-	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger)
+	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator)
 	// Initialize user handler
 	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response)
 

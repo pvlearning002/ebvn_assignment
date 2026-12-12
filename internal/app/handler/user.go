@@ -87,5 +87,5 @@ func (self *userHandler) LoginUser(c *gin.Context) {
 		c.AbortWithStatusJSON(resCode, response)
 		return
 	}
-	c.JSON(http.StatusOK, model.NewUserResponse(res))
+	c.JSON(http.StatusOK, res)
 }

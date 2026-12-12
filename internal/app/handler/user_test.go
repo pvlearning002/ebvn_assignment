@@ -27,12 +27,9 @@ func (m *userHandlerServiceMock) CreateUser(u *model.User) (*model.User, error) 
 	return a.Get(0).(*model.User), a.Error(1)
 }
 
-func (m *userHandlerServiceMock) Login(username, password string) (*model.User, error) {
+func (m *userHandlerServiceMock) Login(username, password string) (string, error) {
 	a := m.Called(username, password)
-	if a.Get(0) == nil {
-		return nil, a.Error(1)
-	}
-	return a.Get(0).(*model.User), a.Error(1)
+	return a.String(0), a.Error(1)
 }
 
 type userHandlerLoggerMock struct{ mock.Mock }
@@ -67,6 +64,9 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 		{name: "invalid JSON", body: `{"username":`, status: http.StatusBadRequest, bodyWant: `{"error_title":"Error","message":"Invalid input"}`, setup: func(_ *userHandlerServiceMock, l *userHandlerLoggerMock) {
 			l.On("WriteLogError", mock.Anything, mock.Anything).Return().Once()
 		}},
+		{name: "missing required fields", body: `{}`, status: http.StatusBadRequest, bodyWant: `{"error_title":"Error","message":"Invalid input","details":["Username is invalid (required)","Password is invalid (required)"]}`, setup: func(_ *userHandlerServiceMock, l *userHandlerLoggerMock) {
+			l.On("WriteLogError", mock.Anything, mock.Anything).Return().Once()
+		}},
 		{name: "service error", body: `{"username":"alice","password":"secret"}`, status: http.StatusInternalServerError, bodyWant: `{"error_title":"Database error","message":"Database error not defined"}`, setup: func(s *userHandlerServiceMock, l *userHandlerLoggerMock) {
 			err := errors.New("insert failed")
 			s.On("CreateUser", mock.MatchedBy(func(u *model.User) bool { return u.Username == "alice" && u.Password == "secret" })).Return(nil, err).Once()
@@ -75,7 +75,7 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 		{name: "success", body: `{"username":"alice","password":"secret","email":"alice@example.com","first_name":"Alice"}`, status: http.StatusOK, bodyWant: `{"id":"00000000-0000-0000-0000-000000000001","order_no":7,"username":"alice","email":"alice@example.com","first_name":"Alice","middle_name":"","last_name":""}`, setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
 			u := &model.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrderNo: 7, Username: "alice", Password: "hashed", Email: "alice@example.com", FName: "Alice"}
 			s.On("CreateUser", mock.MatchedBy(func(got *model.User) bool {
-				return got.Username == "alice" && got.Password == "secret" && got.Email == "alice@example.com" && got.FName == "Alice"
+				return got.Username == "alice" && got.Password == "secret" && got.Email == "alice@example.com" && got.FName == "Alice" && got.MName == "" && got.LName == ""
 			})).Return(u, nil).Once()
 		}},
 	}
@@ -129,17 +129,16 @@ func TestUserHandler_LoginUser(t *testing.T) {
 			bodyWant: `{"error_title":"Database error","message":"Database error not defined"}`,
 			setup: func(s *userHandlerServiceMock, logger *userHandlerLoggerMock) {
 				err := errors.New("login failed")
-				s.On("Login", "alice", "secret").Return(nil, err).Once()
+				s.On("Login", "alice", "secret").Return("", err).Once()
 				logger.On("WriteLogError", err.Error(), mock.Anything).Return().Once()
 			},
 		},
 		{
 			name: "success", body: `{"username":"alice","password":"secret"}`,
 			status:   http.StatusOK,
-			bodyWant: `{"id":"00000000-0000-0000-0000-000000000001","order_no":7,"username":"alice","email":"alice@example.com","first_name":"Alice","middle_name":"","last_name":""}`,
+			bodyWant: `"jwt-token"`,
 			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
-				u := &model.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrderNo: 7, Username: "alice", Password: "hashed", Email: "alice@example.com", FName: "Alice"}
-				s.On("Login", "alice", "secret").Return(u, nil).Once()
+				s.On("Login", "alice", "secret").Return("jwt-token", nil).Once()
 			},
 		},
 	}
