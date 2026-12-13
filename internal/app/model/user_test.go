@@ -34,6 +34,12 @@ func expectUniqueCount(mock sqlmock.Sqlmock, field, value string, count int64) {
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(count))
 }
 
+func TestUser_GetExecUserId(t *testing.T) {
+	user := &User{}
+	assert.Equal(t, 1, user.GetExecUserId())
+	assert.Equal(t, 42, user.GetExecUserId(42))
+}
+
 func TestUser_ValidateUnique(t *testing.T) {
 	t.Run("value is unique", func(t *testing.T) {
 		db, mock := newUserModelDB(t)

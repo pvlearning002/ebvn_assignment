@@ -2,8 +2,8 @@ package repository_user
 
 import (
 	"errors"
-	"uuid"
 
+	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
@@ -33,12 +33,13 @@ func (self *UserRepositoryPostgresImpl) hashPassword(user *model.User) (string, 
 	return result, nil
 }
 
-func (self *UserRepositoryPostgresImpl) CreateUser(user *model.User) (*model.User, error) {
+func (self *UserRepositoryPostgresImpl) CreateUser(user *model.User, execUser ...int) (*model.User, error) {
 	pwd, err := self.hashPassword(user)
 	if err != nil {
 		return nil, err
 	}
 	user.Password = pwd
+	user.SetTraceInfoInserted(execUser...)
 	if err := self.db.Create(user).Error; err != nil {
 		return nil, err
 	}
@@ -54,17 +55,42 @@ func (self *UserRepositoryPostgresImpl) GetUserByID(id uuid.UUID) (*model.User, 
 	return &user, nil
 }
 
-func (self *UserRepositoryPostgresImpl) UpdateUser(user *model.User) error {
-	pwd, err := self.hashPassword(user)
+func (self *UserRepositoryPostgresImpl) UpdateUser(user *model.User, execUser ...int) error {
+	user.SetTraceInfoUpdated(execUser...)
+	return self.db.Save(user).Error
+}
+
+func (self *UserRepositoryPostgresImpl) ChangePassword(id uuid.UUID, newPassword string, execUser ...int) error {
+	var user model.User
+	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
+		return err
+	}
+	pwd, err := self.hashPassword(&model.User{Password: newPassword})
 	if err != nil {
 		return err
 	}
 	user.Password = pwd
-	return self.db.Save(user).Error
+	user.SetTraceInfoUpdated(execUser...)
+	return self.db.Save(&user).Error
 }
 
-func (self *UserRepositoryPostgresImpl) DeleteUser(id uuid.UUID) error {
-	return self.db.Delete(&model.User{}, "id = ?", id).Error
+func (self *UserRepositoryPostgresImpl) DeleteUser(id uuid.UUID, execUser ...int) error {
+	var user model.User
+	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
+		return err
+	}
+	user.SetTraceInfoUpdated(execUser...)
+	return self.db.Delete(&user).Error
+}
+
+func (self *UserRepositoryPostgresImpl) DeleteUserSoft(id uuid.UUID, execUser ...int) error {
+	var user model.User
+	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
+		return err
+	}
+	user.IsDeleted = true
+	user.SetTraceInfoUpdated(execUser...)
+	return self.db.Save(&user).Error
 }
 
 func (self *UserRepositoryPostgresImpl) GetUserByUsername(username string) (*model.User, error) {

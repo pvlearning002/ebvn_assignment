@@ -10,7 +10,7 @@ import (
 )
 
 type User interface {
-	CreateUser(user *model.User) (*model.User, error)
+	CreateUser(user *model.User, execUser ...int) (*model.User, error)
 	Login(username, password string) (model.UserLoginResponse, error)
 }
 
@@ -32,8 +32,8 @@ func NewUserService(userRepo repo_user.UserRepository,
 	return &userService{userRepo: userRepo, stringUtils: stringUtils, cfg: cfg, logger: logger, jwtGenerator: jwtGenerator, cfgErr: cfgErr}
 }
 
-func (self *userService) CreateUser(user *model.User) (*model.User, error) {
-	createdUser, err := self.userRepo.CreateUser(user)
+func (self *userService) CreateUser(user *model.User, execUser ...int) (*model.User, error) {
+	createdUser, err := self.userRepo.CreateUser(user, execUser...)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		return nil, err

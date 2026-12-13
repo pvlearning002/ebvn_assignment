@@ -4,7 +4,8 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
-	"uuid"
+
+	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	repo_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -15,8 +16,8 @@ import (
 
 type userServiceRepoMock struct{ mock.Mock }
 
-func (m *userServiceRepoMock) CreateUser(u *model.User) (*model.User, error) {
-	a := m.Called(u)
+func (m *userServiceRepoMock) CreateUser(u *model.User, execUser ...int) (*model.User, error) {
+	a := m.Called(u, execUser)
 	if a.Get(0) == nil {
 		return nil, a.Error(1)
 	}
@@ -29,8 +30,18 @@ func (m *userServiceRepoMock) GetUserByID(id uuid.UUID) (*model.User, error) {
 	}
 	return a.Get(0).(*model.User), a.Error(1)
 }
-func (m *userServiceRepoMock) UpdateUser(u *model.User) error { return m.Called(u).Error(0) }
-func (m *userServiceRepoMock) DeleteUser(id uuid.UUID) error  { return m.Called(id).Error(0) }
+func (m *userServiceRepoMock) UpdateUser(u *model.User, execUser ...int) error {
+	return m.Called(u, execUser).Error(0)
+}
+func (m *userServiceRepoMock) ChangePassword(id uuid.UUID, newPassword string, execUser ...int) error {
+	return m.Called(id, newPassword, execUser).Error(0)
+}
+func (m *userServiceRepoMock) DeleteUser(id uuid.UUID, execUser ...int) error {
+	return m.Called(id, execUser).Error(0)
+}
+func (m *userServiceRepoMock) DeleteUserSoft(id uuid.UUID, execUser ...int) error {
+	return m.Called(id, execUser).Error(0)
+}
 func (m *userServiceRepoMock) GetUserByUsername(username string) (*model.User, error) {
 	a := m.Called(username)
 	if a.Get(0) == nil {
@@ -92,7 +103,7 @@ func TestUserService_CreateUser(t *testing.T) {
 		wantErr := errors.New("insert failed")
 		u := &model.User{Username: "alice", Password: "plain"}
 		repo, logger := new(userServiceRepoMock), new(userServiceLoggerMock)
-		repo.On("CreateUser", u).Return(nil, wantErr).Once()
+		repo.On("CreateUser", u, mock.Anything).Return(nil, wantErr).Once()
 		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
 
 		got, err := newTestUserService(repo, logger, config.ConfigError{}).CreateUser(u)
@@ -104,12 +115,22 @@ func TestUserService_CreateUser(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		u := &model.User{Username: "alice", Password: "plain"}
 		repo := new(userServiceRepoMock)
-		repo.On("CreateUser", u).Return(u, nil).Once()
+		repo.On("CreateUser", u, mock.Anything).Return(u, nil).Once()
 
 		got, err := newTestUserService(repo, new(userServiceLoggerMock), config.ConfigError{}).CreateUser(u)
 		require.NoError(t, err)
 		require.Same(t, u, got)
 		require.Equal(t, "plain", got.Password)
+		repo.AssertExpectations(t)
+	})
+	t.Run("forwards executor user", func(t *testing.T) {
+		u := &model.User{Username: "alice"}
+		repo := new(userServiceRepoMock)
+		repo.On("CreateUser", u, []int{42}).Return(u, nil).Once()
+
+		got, err := newTestUserService(repo, new(userServiceLoggerMock), config.ConfigError{}).CreateUser(u, 42)
+		require.NoError(t, err)
+		require.Same(t, u, got)
 		repo.AssertExpectations(t)
 	})
 }

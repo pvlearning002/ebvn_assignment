@@ -19,8 +19,8 @@ import (
 
 type userHandlerServiceMock struct{ mock.Mock }
 
-func (m *userHandlerServiceMock) CreateUser(u *model.User) (*model.User, error) {
-	a := m.Called(u)
+func (m *userHandlerServiceMock) CreateUser(u *model.User, execUser ...int) (*model.User, error) {
+	a := m.Called(u, execUser)
 	if a.Get(0) == nil {
 		return nil, a.Error(1)
 	}
@@ -72,20 +72,20 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 		}},
 		{name: "service error", body: `{"username":"alice","password":"secret"}`, status: http.StatusInternalServerError, bodyWant: `{"error_title":"Database error","message":"Database error not defined"}`, setup: func(s *userHandlerServiceMock, l *userHandlerLoggerMock) {
 			err := errors.New("insert failed")
-			s.On("CreateUser", mock.MatchedBy(func(u *model.User) bool { return u.Username == "alice" && u.Password == "secret" })).Return(nil, err).Once()
+			s.On("CreateUser", mock.MatchedBy(func(u *model.User) bool { return u.Username == "alice" && u.Password == "secret" }), mock.Anything).Return(nil, err).Once()
 			l.On("WriteLogError", err.Error(), mock.Anything).Return().Once()
 		}},
 		{name: "success", body: `{"username":"alice","password":"secret","email":"alice@example.com","first_name":"Alice"}`, status: http.StatusOK, bodyWant: `{"id":"00000000-0000-0000-0000-000000000001","order_no":7,"username":"alice","email":"alice@example.com","first_name":"Alice","middle_name":"","last_name":""}`, setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
 			u := &model.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrderNo: 7, Username: "alice", Password: "hashed", Email: "alice@example.com", FName: "Alice"}
 			s.On("CreateUser", mock.MatchedBy(func(got *model.User) bool {
 				return got.Username == "alice" && got.Password == "secret" && got.Email == "alice@example.com" && got.FName == "Alice" && got.MName == "" && got.LName == ""
-			})).Return(u, nil).Once()
+			}), mock.Anything).Return(u, nil).Once()
 		}},
 	}
 	cfg := config.ConfigError{
 		ErrorTitle: "Error", ErrorInvalidInput: "Invalid input",
 		ErrorInvalidUsernameOrPassword: "Invalid username or password",
-		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
+		ErrorDBTitle:                   "Database error", ErrorDBNotDefined: "Database error not defined",
 		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
 		ErrorDBRecordNotFound: "record not found",
 	}
@@ -111,7 +111,7 @@ func TestUserHandler_LoginUser(t *testing.T) {
 	cfg := config.ConfigError{
 		ErrorTitle: "Error", ErrorInvalidInput: "Invalid input",
 		ErrorInvalidUsernameOrPassword: "Invalid username or password",
-		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
+		ErrorDBTitle:                   "Database error", ErrorDBNotDefined: "Database error not defined",
 		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
 		ErrorDBRecordNotFound: "record not found",
 	}
