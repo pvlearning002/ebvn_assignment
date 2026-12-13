@@ -21,8 +21,8 @@ type Config struct {
 	InstanceID            string `default:"" envconfig:"INSTANCE_ID"`
 	Hostname              string `default:"localhost:8080" envconfig:"APP_HOSTNAME"`
 	BasePath              string `default:"/" envconfig:"APP_BASEPATH"`
-	PrivateKeyPath        string `default:"private.pem" envconfig:"PRIVATE_KEY_PATH"`
-	PublicKeyPath         string `default:"public.pem" envconfig:"PUBLIC_KEY_PATH"`
+	PrivateKeyPath        string `default:"./private.pem" envconfig:"PRIVATE_KEY_PATH"`
+	PublicKeyPath         string `default:"./public.pem" envconfig:"PUBLIC_KEY_PATH"`
 	TokenExpirationHours  int    `default:"24" envconfig:"TOKEN_EXPIRATION_HOURS"`
 }
 
