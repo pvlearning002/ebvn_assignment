@@ -256,7 +256,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/model.UserRegister"
+                            "$ref": "#/definitions/model.UserRegisterInput"
                         }
                     }
                 ],
@@ -321,7 +321,7 @@ const docTemplate = `{
                 }
             }
         },
-        "model.UserRegister": {
+        "model.UserRegisterInput": {
             "type": "object",
             "required": [
                 "password",

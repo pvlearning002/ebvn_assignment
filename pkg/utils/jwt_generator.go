@@ -5,6 +5,7 @@ import (
 	os "os"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/pvlearning002/ebvn_assignment/internal/config"
 )
 
 type JwtGeneratorUtils interface {
@@ -31,6 +32,12 @@ func NewJwtGeneratorUtils(privateKeyPath string) (JwtGeneratorUtils, error) {
 	return &jwtGeneratorUtils{
 		privateKey: privateKey,
 	}, nil
+}
+
+func NewJwtGeneratorUtilsDefault() (JwtGeneratorUtils, error) {
+	// Implementation for loading private key from path
+	config := config.CreateNewConfig()
+	return NewJwtGeneratorUtils(config.PrivateKeyPath)
 }
 
 func (self *jwtGeneratorUtils) GenerateJWT(jwtContent jwt.MapClaims) (string, error) {

@@ -27,9 +27,12 @@ func (m *userHandlerServiceMock) CreateUser(u *model.User) (*model.User, error) 
 	return a.Get(0).(*model.User), a.Error(1)
 }
 
-func (m *userHandlerServiceMock) Login(username, password string) (string, error) {
+func (m *userHandlerServiceMock) Login(username, password string) (model.UserLoginResponse, error) {
 	a := m.Called(username, password)
-	return a.String(0), a.Error(1)
+	if a.Get(0) == nil {
+		return model.UserLoginResponse{}, a.Error(1)
+	}
+	return a.Get(0).(model.UserLoginResponse), a.Error(1)
 }
 
 type userHandlerLoggerMock struct{ mock.Mock }
@@ -81,6 +84,7 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 	}
 	cfg := config.ConfigError{
 		ErrorTitle: "Error", ErrorInvalidInput: "Invalid input",
+		ErrorInvalidUsernameOrPassword: "Invalid username or password",
 		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
 		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
 		ErrorDBRecordNotFound: "record not found",
@@ -106,6 +110,7 @@ func TestUserHandler_LoginUser(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cfg := config.ConfigError{
 		ErrorTitle: "Error", ErrorInvalidInput: "Invalid input",
+		ErrorInvalidUsernameOrPassword: "Invalid username or password",
 		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
 		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
 		ErrorDBRecordNotFound: "record not found",
@@ -125,20 +130,20 @@ func TestUserHandler_LoginUser(t *testing.T) {
 		},
 		{
 			name: "service error", body: `{"username":"alice","password":"secret"}`,
-			status:   http.StatusInternalServerError,
-			bodyWant: `{"error_title":"Database error","message":"Database error not defined"}`,
+			status:   http.StatusUnauthorized,
+			bodyWant: `{"error_title":"Error","message":"Invalid username or password"}`,
 			setup: func(s *userHandlerServiceMock, logger *userHandlerLoggerMock) {
 				err := errors.New("login failed")
-				s.On("Login", "alice", "secret").Return("", err).Once()
+				s.On("Login", "alice", "secret").Return(model.UserLoginResponse{}, err).Once()
 				logger.On("WriteLogError", err.Error(), mock.Anything).Return().Once()
 			},
 		},
 		{
 			name: "success", body: `{"username":"alice","password":"secret"}`,
 			status:   http.StatusOK,
-			bodyWant: `"jwt-token"`,
+			bodyWant: `{"token":"jwt-token"}`,
 			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
-				s.On("Login", "alice", "secret").Return("jwt-token", nil).Once()
+				s.On("Login", "alice", "secret").Return(model.UserLoginResponse{Token: "jwt-token"}, nil).Once()
 			},
 		},
 	}

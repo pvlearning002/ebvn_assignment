@@ -22,6 +22,7 @@ type ResponseUtils interface {
 	GetErrorUrlNotFound() ResponseMessage
 	GetErrorDB(err error) (responseCode int, response ResponseMessage)
 	GetErrorJWTInvalid() ResponseMessage
+	GetErrorLoginFailed() (responseCode int, response ResponseMessage)
 }
 
 type responseUtils struct {
@@ -81,6 +82,13 @@ func (self *responseUtils) GetErrorHashFailed() ResponseMessage {
 	return ResponseMessage{
 		Title:   self.cfgError.ErrorTitle,
 		Message: self.cfgError.ErrorHashFailed,
+	}
+}
+
+func (self *responseUtils) GetErrorLoginFailed() (responseCode int, response ResponseMessage) {
+	return http.StatusUnauthorized, ResponseMessage{
+		Title:   self.cfgError.ErrorTitle,
+		Message: self.cfgError.ErrorInvalidUsernameOrPassword,
 	}
 }
 

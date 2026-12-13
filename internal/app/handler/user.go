@@ -31,14 +31,14 @@ func NewUserHandler(userService service.User,
 // @Tags user
 // @Accept application/json
 // @Produce application/json
-// @Param input body model.UserRegister true "Input required"
+// @Param input body model.UserRegisterInput true "Input required"
 // @Success 200 {object} model.UserResponse
 // @Failure 400 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /v1/users/register [post]
 func (self *userHandler) RegisterUser(c *gin.Context) {
 	// Implementation for creating a new user
-	input := &model.UserRegister{}
+	input := &model.UserRegisterInput{}
 	if err := c.ShouldBindJSON(input); err != nil {
 		self.logger.WriteLogError(err.Error())
 		c.AbortWithStatusJSON(http.StatusBadRequest, self.response.GetInputFieldError(err))
@@ -83,7 +83,7 @@ func (self *userHandler) LoginUser(c *gin.Context) {
 	res, err := self.userService.Login(input.Username, input.Password)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
-		resCode, response := self.response.GetErrorDB(err)
+		resCode, response := self.response.GetErrorLoginFailed()
 		c.AbortWithStatusJSON(resCode, response)
 		return
 	}

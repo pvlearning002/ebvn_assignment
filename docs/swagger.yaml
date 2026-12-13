@@ -22,7 +22,7 @@ definitions:
       username:
         type: string
     type: object
-  model.UserRegister:
+  model.UserRegisterInput:
     properties:
       email:
         type: string
@@ -223,7 +223,7 @@ paths:
         name: input
         required: true
         schema:
-          $ref: '#/definitions/model.UserRegister'
+          $ref: '#/definitions/model.UserRegisterInput'
       produces:
       - application/json
       responses:

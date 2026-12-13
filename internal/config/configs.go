@@ -21,6 +21,9 @@ type Config struct {
 	InstanceID            string `default:"" envconfig:"INSTANCE_ID"`
 	Hostname              string `default:"localhost:8080" envconfig:"APP_HOSTNAME"`
 	BasePath              string `default:"/" envconfig:"APP_BASEPATH"`
+	PrivateKeyPath        string `default:"private.pem" envconfig:"PRIVATE_KEY_PATH"`
+	PublicKeyPath         string `default:"public.pem" envconfig:"PUBLIC_KEY_PATH"`
+	TokenExpirationHours  int    `default:"24" envconfig:"TOKEN_EXPIRATION_HOURS"`
 }
 
 func NewConfig() (*Config, error) {
@@ -107,12 +110,15 @@ type ConfigError struct {
 	ErrorHashFailed        string `default:"Hashing failed" envconfig:"ERROR_HASH_FAILED"`
 	ErrorHashCompareFailed string `default:"Hash comparison failed" envconfig:"ERROR_HASH_COMPARE_FAILED"`
 
-	ErrorDBNotDefined     string `default:"Database error not defined" envconfig:"ERROR_DB_NOT_DEFINED"`
-	ErrorDBNotFromDB      string `default:"This issue is not from the database" envconfig:"ERROR_DB_NOT_FROM_DB"`
-	ErrorDBUsernameExists string `default:"username already exists" envconfig:"ERROR_DB_USERNAME_EXISTS"`
-	ErrorDBEmailExists    string `default:"email already exists" envconfig:"ERROR_DB_EMAIL_EXISTS"`
-	ErrorDBRecordNotFound string `default:"record not found" envconfig:"ERROR_DB_RECORD_NOT_FOUND"`
-	ErrorJWTInvalid       string `default:"Invalid JWT token" envconfig:"ERROR_JWT_INVALID"`
+	ErrorDBNotDefined              string `default:"Database error not defined" envconfig:"ERROR_DB_NOT_DEFINED"`
+	ErrorDBNotFromDB               string `default:"This issue is not from the database" envconfig:"ERROR_DB_NOT_FROM_DB"`
+	ErrorDBUsernameExists          string `default:"username already exists" envconfig:"ERROR_DB_USERNAME_EXISTS"`
+	ErrorDBEmailExists             string `default:"email already exists" envconfig:"ERROR_DB_EMAIL_EXISTS"`
+	ErrorDBRecordNotFound          string `default:"record not found" envconfig:"ERROR_DB_RECORD_NOT_FOUND"`
+	ErrorWrongPassword             string `default:"Wrong password" envconfig:"ERROR_WRONG_PASSWORD"`
+	ErrorInvalidUsernameOrPassword string `default:"Invalid username or password" envconfig:"ERROR_INVALID_USERNAME_OR_PASSWORD"`
+	ErrorJWTInvalid                string `default:"Invalid JWT token" envconfig:"ERROR_JWT_INVALID"`
+	ErrorInvalidToken              string `default:"Invalid token" envconfig:"ERROR_INVALID_TOKEN"`
 }
 
 func NewConfigError() (*ConfigError, error) {

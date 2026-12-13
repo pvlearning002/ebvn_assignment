@@ -1,6 +1,6 @@
 package model
 
-type UserRegister struct {
+type UserRegisterInput struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required,min=3"`
 	Email    string `json:"email"`

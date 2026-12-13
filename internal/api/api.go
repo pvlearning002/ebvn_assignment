@@ -100,9 +100,9 @@ func (self *engine) initRoutes() {
 	// Initialize shorten URL handler
 	shortenURLHandler := handler.NewShortenURLHandler(shortenURLService, *self.cfg, *self.cfgError, *self.response, *self.cfgParameter, *self.logger)
 
-	userRepo := repository_user.NewUserRepositoryPostgres(self.db, *self.logger, *self.stringUtils)
+	userRepo := repository_user.NewUserRepositoryPostgres(self.db, *self.logger, *self.stringUtils, self.cfgError)
 	// Initialize user service
-	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator)
+	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
 	// Initialize user handler
 	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response)
 

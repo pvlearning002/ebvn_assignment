@@ -51,7 +51,7 @@ func main() {
 
 	logger.SetLogLevel(cfg.LogLevel)
 
-	jwtGenerator, _ := utils.NewJwtGeneratorUtils("private.pem")
+	jwtGenerator, _ := utils.NewJwtGeneratorUtilsDefault()
 
 	engine := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger, &jwtGenerator, db)
 	if err := engine.Start(); err != nil {

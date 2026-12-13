@@ -9,6 +9,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	googleuuid "github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
+	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -53,7 +54,9 @@ func newMockUserRepository(t *testing.T) (UserRepository, sqlmock.Sqlmock) {
 		SkipDefaultTransaction: true,
 	})
 	require.NoError(t, err)
-	repo := NewUserRepositoryPostgres(db, utils.NewLoggerUtils(), repositoryStringUtilsMock{}).(*UserRepositoryPostgresImpl)
+	configErr, err := config.NewConfigError()
+	require.NoError(t, err)
+	repo := NewUserRepositoryPostgres(db, utils.NewLoggerUtils(), repositoryStringUtilsMock{}, configErr).(*UserRepositoryPostgresImpl)
 	return repo, mock
 }
 
@@ -265,7 +268,7 @@ func TestUserRepositoryPostgres_LoginPasswordMismatch(t *testing.T) {
 
 	got, err := repo.Login("alice", "wrong")
 	assert.Nil(t, got)
-	require.EqualError(t, err, "Invalid username or password")
+	require.EqualError(t, err, "Wrong password")
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

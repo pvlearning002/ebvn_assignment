@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
+	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	gorm "gorm.io/gorm"
 )
@@ -13,10 +14,11 @@ type UserRepositoryPostgresImpl struct {
 	db          *gorm.DB
 	logger      utils.LoggerUtils
 	stringUtils utils.StringUtils
+	configError *config.ConfigError
 }
 
-func NewUserRepositoryPostgres(db *gorm.DB, logger utils.LoggerUtils, stringUtils utils.StringUtils) UserRepository {
-	return &UserRepositoryPostgresImpl{db: db, logger: logger, stringUtils: stringUtils}
+func NewUserRepositoryPostgres(db *gorm.DB, logger utils.LoggerUtils, stringUtils utils.StringUtils, configError *config.ConfigError) UserRepository {
+	return &UserRepositoryPostgresImpl{db: db, logger: logger, stringUtils: stringUtils, configError: configError}
 }
 
 func (self *UserRepositoryPostgresImpl) hashPassword(user *model.User) (string, error) {
@@ -85,7 +87,7 @@ func (self *UserRepositoryPostgresImpl) Login(username, password string) (*model
 		return nil, err
 	}
 	if !matches {
-		return nil, errors.New("Invalid username or password")
+		return nil, errors.New(self.configError.ErrorWrongPassword)
 	}
 
 	return &user, nil
