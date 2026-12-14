@@ -8,6 +8,7 @@ import (
 	// cSpell:ignore pvlearning ebvn
 	"github.com/pvlearning002/ebvn_assignment/docs"
 	_ "github.com/pvlearning002/ebvn_assignment/docs"
+	"github.com/pvlearning002/ebvn_assignment/internal/api/middleware"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/handler"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/repository"
 	repository_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
@@ -38,6 +39,7 @@ type engine struct {
 	logger         *utils.LoggerUtils
 	jwtGenerator   *utils.JwtGeneratorUtils
 	db             *gorm.DB
+	jwtValidator   utils.JwtValidatorUtils
 }
 
 func NewEngine(cfg *config.Config,
@@ -51,7 +53,7 @@ func NewEngine(cfg *config.Config,
 	response *utils.ResponseUtils,
 	logger *utils.LoggerUtils,
 	jwtGenerator *utils.JwtGeneratorUtils,
-	db *gorm.DB) Engine {
+	db *gorm.DB) (Engine, error) {
 	app := &engine{
 		app:            gin.Default(),
 		cfg:            cfg,
@@ -67,8 +69,13 @@ func NewEngine(cfg *config.Config,
 		jwtGenerator:   jwtGenerator,
 		db:             db,
 	}
+	jwtValidator, err := utils.NewJwtValidatorUtils(cfg.PublicKeyPath)
+	if err != nil {
+		return nil, err
+	}
+	app.jwtValidator = jwtValidator
 	app.initRoutes()
-	return app
+	return app, nil
 }
 
 // Start starts the HTTP server on the specified port.
@@ -104,7 +111,8 @@ func (self *engine) initRoutes() {
 	// Initialize user service
 	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
 	// Initialize user handler
-	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response)
+	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response, *self.cfg)
+	jwtAuth := middleware.NewJwtAuth(self.jwtValidator, *self.response, *self.cfg)
 
 	// Register Swagger route
 	self.app.GET(self.cfgPaths.PathSwagger, ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -120,4 +128,6 @@ func (self *engine) initRoutes() {
 	self.app.POST(self.cfgPaths.PathPostUserRegister, userHandler.RegisterUser)
 	// Register user login route
 	self.app.POST(self.cfgPaths.PathPostUserLogin, userHandler.LoginUser)
+	// Register authenticated self-info route
+	self.app.GET(self.cfgPaths.PathGetSelfInfo, jwtAuth.JWTAuthMiddleware(), userHandler.GetSelfInfo)
 }

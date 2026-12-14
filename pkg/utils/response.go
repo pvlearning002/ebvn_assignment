@@ -21,8 +21,11 @@ type ResponseUtils interface {
 	GetErrorInvalidInput() ResponseMessage
 	GetErrorUrlNotFound() ResponseMessage
 	GetErrorDB(err error) (responseCode int, response ResponseMessage)
+	GetErrorAuthHeaderMissing() ResponseMessage
 	GetErrorJWTInvalid() ResponseMessage
 	GetErrorLoginFailed() (responseCode int, response ResponseMessage)
+	GetErrorInvalidTokenFormat() ResponseMessage
+	GetErrorUserNotFound() ResponseMessage
 }
 
 type responseUtils struct {
@@ -68,6 +71,27 @@ func (self *responseUtils) GetErrorUrlNotFound() ResponseMessage {
 	return ResponseMessage{
 		Title:   self.cfgError.ErrorTitle,
 		Message: self.cfgError.ErrorUrlNotFound,
+	}
+}
+
+func (self *responseUtils) GetErrorAuthHeaderMissing() ResponseMessage {
+	return ResponseMessage{
+		Title:   self.cfgError.ErrorTitle,
+		Message: self.cfgError.ErrorAuthHeaderMissing,
+	}
+}
+
+func (self *responseUtils) GetErrorInvalidTokenFormat() ResponseMessage {
+	return ResponseMessage{
+		Title:   self.cfgError.ErrorTitle,
+		Message: self.cfgError.ErrorInvalidTokenFormat,
+	}
+}
+
+func (self *responseUtils) GetErrorUserNotFound() ResponseMessage {
+	return ResponseMessage{
+		Title:   self.cfgError.ErrorTitle,
+		Message: self.cfgError.ErrorUserNotFound,
 	}
 }
 

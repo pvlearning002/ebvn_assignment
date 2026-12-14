@@ -3,6 +3,8 @@ package service
 import (
 	"errors"
 
+	"github.com/google/uuid"
+
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	repo_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
 	config "github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -12,6 +14,7 @@ import (
 type User interface {
 	CreateUser(user *model.User, execUser ...int) (*model.User, error)
 	Login(username, password string) (model.UserLoginResponse, error)
+	GetUserById(id uuid.UUID) (*model.User, error)
 }
 
 type userService struct {
@@ -52,4 +55,17 @@ func (self *userService) Login(username, password string) (model.UserLoginRespon
 		return model.UserLoginResponse{}, errors.New(self.cfgErr.ErrorInvalidUsernameOrPassword)
 	}
 	return model.GetUserLoginResponse(user)
+}
+
+func (self *userService) GetUserById(id uuid.UUID) (*model.User, error) {
+	user, err := self.userRepo.GetUserByID(id)
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		return nil, err
+	}
+	if user == nil {
+		self.logger.WriteLogError(self.cfgErr.ErrorUserNotFound)
+		return nil, errors.New(self.cfgErr.ErrorUserNotFound)
+	}
+	return user, nil
 }

@@ -21,7 +21,8 @@ func GetUserLoginResponse(user *User) (UserLoginResponse, error) {
 		return UserLoginResponse{}, err
 	}
 	tokenInfo := jwt.MapClaims{
-		"sub":      user.OrderNo,
+		"sub":      user.ID,
+		"order":    user.OrderNo,
 		"username": user.Username,
 		"fullname": user.FName + " " + user.LName,
 		"iat":      jwt.NewNumericDate(time.Now()),

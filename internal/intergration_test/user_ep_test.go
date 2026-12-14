@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -76,4 +79,33 @@ func TestRegisterUser_Integration(t *testing.T) {
 		require.NoError(t, json.Unmarshal(duplicate.Body.Bytes(), &got))
 		assert.Equal(t, "username already exists", got.Message)
 	})
+}
+
+func TestGetSelfInfo_Integration(t *testing.T) {
+	_, engine, cfg, paths, _ := setupIntegrationAPI(t)
+	registered := sendUserRegisterRequest(engine, paths.PathPostUserRegister, `{"username":"alice","password":"secret","email":"alice@example.com"}`)
+	require.Equal(t, http.StatusOK, registered.Code, registered.Body.String())
+
+	var user userResponse
+	require.NoError(t, json.Unmarshal(registered.Body.Bytes(), &user))
+
+	generator, err := utils.NewJwtGeneratorUtils(cfg.PrivateKeyPath)
+	require.NoError(t, err)
+	token, err := generator.GenerateJWT(jwt.MapClaims{
+		"sub": user.ID,
+		"exp": time.Now().Add(time.Hour).Unix(),
+	})
+	require.NoError(t, err)
+
+	request := httptest.NewRequest(http.MethodGet, paths.PathGetSelfInfo, nil)
+	request.Header.Set(cfg.AuthorizationHeader, "Bearer "+token)
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, request)
+
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var got userResponse
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &got))
+	assert.Equal(t, user.ID, got.ID)
+	assert.Equal(t, user.Username, got.Username)
+	assert.NotContains(t, recorder.Body.String(), "secret")
 }

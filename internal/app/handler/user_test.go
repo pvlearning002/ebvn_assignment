@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/service"
@@ -35,6 +36,14 @@ func (m *userHandlerServiceMock) Login(username, password string) (model.UserLog
 	return a.Get(0).(model.UserLoginResponse), a.Error(1)
 }
 
+func (m *userHandlerServiceMock) GetUserById(id uuid.UUID) (*model.User, error) {
+	a := m.Called(id)
+	if a.Get(0) == nil {
+		return nil, a.Error(1)
+	}
+	return a.Get(0).(*model.User), a.Error(1)
+}
+
 type userHandlerLoggerMock struct{ mock.Mock }
 
 func (m *userHandlerLoggerMock) SetLogLevel(s string)               { m.Called(s) }
@@ -51,7 +60,7 @@ var _ service.User = (*userHandlerServiceMock)(nil)
 var _ utils.LoggerUtils = (*userHandlerLoggerMock)(nil)
 
 func TestNewUserHandler(t *testing.T) {
-	got := NewUserHandler(new(userHandlerServiceMock), new(userHandlerLoggerMock), utils.NewResponseUtils(config.ConfigError{}))
+	got := NewUserHandler(new(userHandlerServiceMock), new(userHandlerLoggerMock), utils.NewResponseUtils(config.ConfigError{}), config.Config{})
 	require.NotNil(t, got)
 	require.IsType(t, &userHandler{}, got)
 }
@@ -97,7 +106,7 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(rec)
 			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/users/register", strings.NewReader(tc.body))
 			ctx.Request.Header.Set("Content-Type", "application/json")
-			NewUserHandler(s, l, utils.NewResponseUtils(cfg)).RegisterUser(ctx)
+			NewUserHandler(s, l, utils.NewResponseUtils(cfg), config.Config{}).RegisterUser(ctx)
 			require.Equal(t, tc.status, rec.Code)
 			require.JSONEq(t, tc.bodyWant, rec.Body.String())
 			s.AssertExpectations(t)
@@ -155,11 +164,106 @@ func TestUserHandler_LoginUser(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(rec)
 			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/users/login", strings.NewReader(tc.body))
 			ctx.Request.Header.Set("Content-Type", "application/json")
-			NewUserHandler(s, logger, utils.NewResponseUtils(cfg)).LoginUser(ctx)
+			NewUserHandler(s, logger, utils.NewResponseUtils(cfg), config.Config{}).LoginUser(ctx)
 			require.Equal(t, tc.status, rec.Code)
 			require.JSONEq(t, tc.bodyWant, rec.Body.String())
 			s.AssertExpectations(t)
 			logger.AssertExpectations(t)
+		})
+	}
+}
+
+func TestUserHandler_GetSelfInfo(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfgErr := config.ConfigError{
+		ErrorTitle:             "Error",
+		ErrorAuthHeaderMissing: "Authorization header is missing",
+		ErrorJWTInvalid:        "Invalid JWT token",
+		ErrorUserNotFound:      "User not found",
+	}
+	cfg := config.Config{ClaimsKey: "claims", UserIDKey: "sub"}
+	userID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+
+	tests := []struct {
+		name     string
+		claims   any
+		setClaim bool
+		setup    func(*userHandlerServiceMock, *userHandlerLoggerMock)
+		status   int
+		bodyWant string
+		wantUID  bool
+	}{
+		{
+			name:     "claims missing",
+			status:   http.StatusUnauthorized,
+			bodyWant: `{"error_title":"Error","message":"Authorization header is missing"}`,
+		},
+		{
+			name: "claims wrong type", setClaim: true, claims: "not-claims",
+			status:   http.StatusUnauthorized,
+			bodyWant: `{"error_title":"Error","message":"Invalid JWT token"}`,
+		},
+		{
+			name: "user id not uuid", setClaim: true, claims: jwt.MapClaims{"sub": "not-a-uuid"},
+			status:   http.StatusUnauthorized,
+			bodyWant: `{"error_title":"Error","message":"Invalid JWT token"}`,
+		},
+		{
+			name: "service error", setClaim: true, claims: jwt.MapClaims{"sub": userID.String()},
+			status:   http.StatusUnauthorized,
+			bodyWant: `{"error_title":"Error","message":"Invalid JWT token"}`,
+			setup: func(s *userHandlerServiceMock, l *userHandlerLoggerMock) {
+				err := errors.New("db failed")
+				s.On("GetUserById", userID).Return(nil, err).Once()
+				l.On("WriteLogError", err.Error(), mock.Anything).Return().Once()
+			},
+		},
+		{
+			name: "user not found", setClaim: true, claims: jwt.MapClaims{"sub": userID.String()},
+			status:   http.StatusNotFound,
+			bodyWant: `{"error_title":"Error","message":"User not found"}`,
+			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
+				s.On("GetUserById", userID).Return(nil, nil).Once()
+			},
+		},
+		{
+			name: "success", setClaim: true, claims: jwt.MapClaims{"sub": userID.String()},
+			status:  http.StatusOK,
+			wantUID: true,
+			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
+				s.On("GetUserById", userID).Return(&model.User{ID: userID, OrderNo: 7, Username: "alice", Email: "alice@example.com"}, nil).Once()
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, l := new(userHandlerServiceMock), new(userHandlerLoggerMock)
+			if tc.setup != nil {
+				tc.setup(s, l)
+			}
+			rec := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(rec)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/users/me", nil)
+			if tc.setClaim {
+				ctx.Set(cfg.ClaimsKey, tc.claims)
+			}
+			h := NewUserHandler(s, l, utils.NewResponseUtils(cfgErr), cfg).(*userHandler)
+			h.GetSelfInfo(ctx)
+			require.Equal(t, tc.status, rec.Code)
+			if tc.bodyWant != "" {
+				require.JSONEq(t, tc.bodyWant, rec.Body.String())
+			}
+			if tc.wantUID {
+				got, ok := ctx.Get(cfg.UserIDKey)
+				require.True(t, ok)
+				require.Equal(t, userID, got)
+				require.Contains(t, rec.Body.String(), `"username":"alice"`)
+			} else {
+				_, ok := ctx.Get(cfg.UserIDKey)
+				require.False(t, ok)
+			}
+			s.AssertExpectations(t)
+			l.AssertExpectations(t)
 		})
 	}
 }

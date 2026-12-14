@@ -53,7 +53,10 @@ func main() {
 
 	jwtGenerator, _ := utils.NewJwtGeneratorUtilsDefault()
 
-	engine := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger, &jwtGenerator, db)
+	engine, err := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger, &jwtGenerator, db)
+	if err != nil {
+		panic(fmt.Errorf("initialize API: %w", err))
+	}
 	if err := engine.Start(); err != nil {
 		panic(err)
 	}

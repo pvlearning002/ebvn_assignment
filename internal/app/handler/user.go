@@ -4,25 +4,30 @@ import (
 	"net/http"
 
 	gin "github.com/gin-gonic/gin"
+	jwt "github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	model "github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/service"
+	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	utils "github.com/pvlearning002/ebvn_assignment/pkg/utils"
 )
 
 type User interface {
 	RegisterUser(c *gin.Context)
 	LoginUser(c *gin.Context)
+	GetSelfInfo(c *gin.Context)
 }
 
 type userHandler struct {
 	userService service.User
-	logger      utils.LoggerUtils
+	cfg         config.Config
 	response    utils.ResponseUtils
+	logger      utils.LoggerUtils
 }
 
 func NewUserHandler(userService service.User,
-	logger utils.LoggerUtils, response utils.ResponseUtils) User {
-	return &userHandler{userService: userService, logger: logger, response: response}
+	logger utils.LoggerUtils, response utils.ResponseUtils, cfg config.Config) User {
+	return &userHandler{userService: userService, logger: logger, response: response, cfg: cfg}
 }
 
 // RegisterUser handles the HTTP request for creating a new user.
@@ -88,4 +93,45 @@ func (self *userHandler) LoginUser(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+func (self *userHandler) GetSelfInfo(c *gin.Context) {
+	tokenClaims, exists := c.Get(self.cfg.ClaimsKey)
+	if !exists {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorAuthHeaderMissing())
+		return
+	}
+	claims, valid := tokenClaims.(jwt.MapClaims)
+	if !valid {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+		return
+	}
+	var userID uuid.UUID
+	switch claim := claims[self.cfg.UserIDKey].(type) {
+	case uuid.UUID:
+		userID = claim
+	case string:
+		parsedID, err := uuid.Parse(claim)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+			return
+		}
+		userID = parsedID
+	default:
+		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+		return
+	}
+	user, err := self.userService.GetUserById(userID)
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		response := self.response.GetErrorJWTInvalid()
+		c.AbortWithStatusJSON(http.StatusUnauthorized, response)
+		return
+	}
+	if user == nil {
+		c.AbortWithStatusJSON(http.StatusNotFound, self.response.GetErrorUserNotFound())
+		return
+	}
+	c.Set(self.cfg.UserIDKey, userID)
+	c.JSON(http.StatusOK, user)
 }

@@ -1,6 +1,7 @@
 package intergrationtest_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,6 +20,8 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 
 	redisServer := miniredis.RunT(t)
 	cfg := config.CreateNewConfig()
+	cfg.PrivateKeyPath = filepath.Join("..", "..", "private.pem")
+	cfg.PublicKeyPath = filepath.Join("..", "..", "public.pem")
 	cfg.InstanceID = uuid.NewString()
 	cfgStatus := config.CreateNewConfigStatus()
 	cfgError := config.CreateNewConfigError()
@@ -43,8 +46,11 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 	response := utils.NewResponseUtils(*cfgError)
 	stringUtils := utils.NewStringUtils(*cfg, *cfgError, logger)
 	redisUtils := utils.NewRedisClientUtils(*cfg, cfgRedis, *cfgError)
-	jwtGenerator, _ := utils.NewJwtGeneratorUtilsDefault()
-	engine := api.NewEngine(
+	jwtGenerator, err := utils.NewJwtGeneratorUtils(cfg.PrivateKeyPath)
+	if err != nil {
+		t.Fatalf("initialize integration JWT generator: %v", err)
+	}
+	engine, err := api.NewEngine(
 		cfg,
 		cfgStatus,
 		cfgError,
@@ -58,6 +64,9 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 		&jwtGenerator,
 		db,
 	)
+	if err != nil {
+		t.Fatalf("initialize integration API: %v", err)
+	}
 
 	return redisServer, engine, cfg, cfgPaths, cfgHealthCheck
 }

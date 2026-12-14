@@ -1,7 +1,11 @@
 package middleware
 
 import (
+	"net/http"
+	"strings"
+
 	gin "github.com/gin-gonic/gin"
+	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 )
 
@@ -11,30 +15,41 @@ type JwtAuth interface {
 
 type jwtAuth struct {
 	jwtValidator utils.JwtValidatorUtils
+	response     utils.ResponseUtils
+	cfg          config.Config
 }
 
-func NewJwtAuth(jwtValidator utils.JwtValidatorUtils) JwtAuth {
+func NewJwtAuth(jwtValidator utils.JwtValidatorUtils, response utils.ResponseUtils, cfg config.Config) JwtAuth {
 	return &jwtAuth{
 		jwtValidator: jwtValidator,
+		response:     response,
+		cfg:          cfg,
 	}
 }
 
 func (self *jwtAuth) JWTAuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get the JWT token from the Authorization header
-		tokenString := c.GetHeader("Authorization")
-		if tokenString == "" {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Authorization header is missing"})
+		authHeader := c.GetHeader(self.cfg.AuthorizationHeader)
+		if authHeader == self.cfg.StringEmpty {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorAuthHeaderMissing())
 			return
 		}
+		authHeaderParts := strings.SplitN(authHeader, self.cfg.StringSpace, 2)
+		if len(authHeaderParts) != 2 || strings.ToLower(authHeaderParts[0]) != "bearer" {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorInvalidTokenFormat())
+			return
+		}
+		authHeader = authHeaderParts[1]
+
 		// Validate the JWT token
-		claims, err := self.jwtValidator.ValidateJWT(tokenString)
+		claims, err := self.jwtValidator.ValidateJWT(authHeader)
 		if err != nil {
-			c.AbortWithStatusJSON(401, gin.H{"error": "Invalid token"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
 			return
 		}
 		// Store the claims in the context for further use
-		c.Set("claims", claims)
+		c.Set(self.cfg.ClaimsKey, claims)
 		c.Next()
 	}
 }

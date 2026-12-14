@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	"github.com/stretchr/testify/require"
 )
@@ -39,6 +40,7 @@ func TestGetUserLoginResponse(t *testing.T) {
 
 		before := time.Now()
 		got, err := GetUserLoginResponse(&User{
+			ID:      uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 			OrderNo: 42, Username: "alice", FName: "Alice", LName: "Smith",
 		})
 		after := time.Now()
@@ -53,7 +55,8 @@ func TestGetUserLoginResponse(t *testing.T) {
 		require.True(t, parsed.Valid)
 		claims, ok := parsed.Claims.(jwt.MapClaims)
 		require.True(t, ok)
-		require.Equal(t, float64(42), claims["sub"])
+		require.Equal(t, "00000000-0000-0000-0000-000000000001", claims["sub"])
+		require.Equal(t, float64(42), claims["order"])
 		require.Equal(t, "alice", claims["username"])
 		require.Equal(t, "Alice Smith", claims["fullname"])
 
