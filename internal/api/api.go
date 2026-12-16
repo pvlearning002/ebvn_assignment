@@ -112,7 +112,7 @@ func (self *engine) initRoutes() {
 	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
 	// Initialize user handler
 	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response, *self.cfg)
-	jwtAuth := middleware.NewJwtAuth(self.jwtValidator, *self.response, *self.cfg)
+	jwtMiddleWare := middleware.NewJwtAuth(self.jwtValidator, *self.response, *self.cfg)
 
 	// Register Swagger route
 	self.app.GET(self.cfgPaths.PathSwagger, ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -128,6 +128,7 @@ func (self *engine) initRoutes() {
 	self.app.POST(self.cfgPaths.PathPostUserRegister, userHandler.RegisterUser)
 	// Register user login route
 	self.app.POST(self.cfgPaths.PathPostUserLogin, userHandler.LoginUser)
+	self.app.Use(jwtMiddleWare.JWTAuthMiddleware())
 	// Register authenticated self-info route
-	self.app.GET(self.cfgPaths.PathGetSelfInfo, jwtAuth.JWTAuthMiddleware(), userHandler.GetSelfInfo)
+	self.app.GET(self.cfgPaths.PathGetSelfInfo, jwtMiddleWare.JWTAuthMiddleware(), userHandler.GetSelfInfo)
 }
