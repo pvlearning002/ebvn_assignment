@@ -178,3 +178,37 @@ func TestUserService_Login(t *testing.T) {
 		logger.AssertExpectations(t)
 	})
 }
+
+func TestUserService_GetUserById(t *testing.T) {
+	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	t.Run("repository error", func(t *testing.T) {
+		wantErr := errors.New("lookup failed")
+		repo, logger := new(userServiceRepoMock), new(userServiceLoggerMock)
+		repo.On("GetUserByID", id).Return(nil, wantErr).Once()
+		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
+		got, err := newTestUserService(repo, logger, config.ConfigError{}).GetUserById(id)
+		require.Nil(t, got)
+		require.ErrorIs(t, err, wantErr)
+		repo.AssertExpectations(t)
+		logger.AssertExpectations(t)
+	})
+	t.Run("user not found", func(t *testing.T) {
+		repo, logger := new(userServiceRepoMock), new(userServiceLoggerMock)
+		repo.On("GetUserByID", id).Return(nil, nil).Once()
+		logger.On("WriteLogError", "user not found", mock.Anything).Return().Once()
+		got, err := newTestUserService(repo, logger, config.ConfigError{ErrorUserNotFound: "user not found"}).GetUserById(id)
+		require.Nil(t, got)
+		require.EqualError(t, err, "user not found")
+		repo.AssertExpectations(t)
+		logger.AssertExpectations(t)
+	})
+	t.Run("success", func(t *testing.T) {
+		user := &model.User{ID: id, Username: "alice"}
+		repo := new(userServiceRepoMock)
+		repo.On("GetUserByID", id).Return(user, nil).Once()
+		got, err := newTestUserService(repo, new(userServiceLoggerMock), config.ConfigError{}).GetUserById(id)
+		require.NoError(t, err)
+		require.Same(t, user, got)
+		repo.AssertExpectations(t)
+	})
+}

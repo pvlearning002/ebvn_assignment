@@ -95,6 +95,17 @@ func (self *userHandler) LoginUser(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GetSelfInfo handles the HTTP request for retrieving the authenticated user's information.
+// @Summary Get Self Info
+// @Description GetSelfInfo handles the HTTP request for retrieving the authenticated user's information.
+// @Tags user
+// @Security BearerAuth
+// @Accept application/json
+// @Produce application/json
+// @Success 200 {object} model.UserResponse "Successful response"
+// @Failure 401 {object} map[string]string "Unauthorized"
+// @Failure 500 {object} map[string]string "Internal Server Error"
+// @Router /v1/users/selfinfo [get]
 func (self *userHandler) GetSelfInfo(c *gin.Context) {
 	tokenClaims, exists := c.Get(self.cfg.ClaimsKey)
 	if !exists {
@@ -129,6 +140,7 @@ func (self *userHandler) GetSelfInfo(c *gin.Context) {
 		return
 	}
 	if user == nil {
+		self.logger.WriteLogError("User not found for ID: " + userID.String())
 		c.AbortWithStatusJSON(http.StatusNotFound, self.response.GetErrorUserNotFound())
 		return
 	}

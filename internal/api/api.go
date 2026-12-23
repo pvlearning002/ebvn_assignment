@@ -130,5 +130,5 @@ func (self *engine) initRoutes() {
 	self.app.POST(self.cfgPaths.PathPostUserLogin, userHandler.LoginUser)
 	self.app.Use(jwtMiddleWare.JWTAuthMiddleware())
 	// Register authenticated self-info route
-	self.app.GET(self.cfgPaths.PathGetSelfInfo, jwtMiddleWare.JWTAuthMiddleware(), userHandler.GetSelfInfo)
+	self.app.GET(self.cfgPaths.PathGetSelfInfo, userHandler.GetSelfInfo)
 }

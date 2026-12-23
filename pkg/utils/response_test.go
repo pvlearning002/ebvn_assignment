@@ -145,6 +145,15 @@ func TestGetErrorJWTInvalid(t *testing.T) {
 	}
 }
 
+func TestGetErrorInvalidTokenFormat(t *testing.T) {
+	cfgError := config.ConfigError{ErrorTitle: "Error", ErrorInvalidTokenFormat: "invalid token format"}
+	got := NewResponseUtils(cfgError).GetErrorInvalidTokenFormat()
+	want := ResponseMessage{Title: cfgError.ErrorTitle, Message: cfgError.ErrorInvalidTokenFormat}
+	if got != want {
+		t.Errorf("response = %#v, want %#v", got, want)
+	}
+}
+
 func TestGetErrorHashFailed(t *testing.T) {
 	cfgError := config.ConfigError{
 		ErrorTitle:      "Error",

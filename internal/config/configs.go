@@ -27,6 +27,7 @@ type Config struct {
 	AuthorizationHeader   string `default:"Authorization" envconfig:"AUTHORIZATION_HEADER"`
 	ClaimsKey             string `default:"claims" envconfig:"CLAIMS_KEY"`
 	UserIDKey             string `default:"sub" envconfig:"USER_ID_KEY"`
+	AuthHeaderPrefix      string `default:"Bearer" envconfig:"AUTH_HEADER_PREFIX"`
 }
 
 func NewConfig() (*Config, error) {
@@ -78,7 +79,7 @@ type ConfigPaths struct {
 	PathGetURL           string `default:"/v1/links/redirect/:code" envconfig:"PATH_GET_URL"`
 	PathPostUserRegister string `default:"/v1/users/register" envconfig:"PATH_POST_USER_REGISTER"`
 	PathPostUserLogin    string `default:"/v1/users/login" envconfig:"PATH_POST_USER_LOGIN"`
-	PathGetSelfInfo      string `default:"/v1/users/me" envconfig:"PATH_GET_SELF_INFO"`
+	PathGetSelfInfo      string `default:"/v1/users/selfinfo" envconfig:"PATH_GET_SELF_INFO"`
 }
 
 func NewConfigPaths() (*ConfigPaths, error) {

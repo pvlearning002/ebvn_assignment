@@ -16,6 +16,10 @@ import (
 // @title Bookmark Management API
 // @version 1.0.0
 // @description This is a sample server for managing bookmarks.
+// @host localhost:8080
+//	@securityDefinitions.apikey BearerAuth
+//	@in header
+//	@name Authorization
 // @BasePath /
 
 func main() {

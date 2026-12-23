@@ -36,14 +36,16 @@ func (self *jwtAuth) JWTAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 		authHeaderParts := strings.SplitN(authHeader, self.cfg.StringSpace, 2)
-		if len(authHeaderParts) != 2 || strings.ToLower(authHeaderParts[0]) != "bearer" {
+		if len(authHeaderParts) >= 2 && strings.EqualFold(authHeaderParts[0], self.cfg.AuthHeaderPrefix) {
+			authHeader = authHeaderParts[1]
+		} else {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorInvalidTokenFormat())
 			return
 		}
-		authHeader = authHeaderParts[1]
+		tokenString := authHeaderParts[1]
 
 		// Validate the JWT token
-		claims, err := self.jwtValidator.ValidateJWT(authHeader)
+		claims, err := self.jwtValidator.ValidateJWT(tokenString)
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
 			return

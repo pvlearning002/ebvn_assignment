@@ -209,6 +209,18 @@ func TestUserHandler_GetSelfInfo(t *testing.T) {
 			bodyWant: `{"error_title":"Error","message":"Invalid JWT token"}`,
 		},
 		{
+			name: "user id wrong type", setClaim: true, claims: jwt.MapClaims{"sub": 123},
+			status:   http.StatusUnauthorized,
+			bodyWant: `{"error_title":"Error","message":"Invalid JWT token"}`,
+		},
+		{
+			name: "user id uuid type", setClaim: true, claims: jwt.MapClaims{"sub": userID},
+			status: http.StatusOK, wantUID: true,
+			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
+				s.On("GetUserById", userID).Return(&model.User{ID: userID, Username: "alice"}, nil).Once()
+			},
+		},
+		{
 			name: "service error", setClaim: true, claims: jwt.MapClaims{"sub": userID.String()},
 			status:   http.StatusUnauthorized,
 			bodyWant: `{"error_title":"Error","message":"Invalid JWT token"}`,
@@ -222,8 +234,9 @@ func TestUserHandler_GetSelfInfo(t *testing.T) {
 			name: "user not found", setClaim: true, claims: jwt.MapClaims{"sub": userID.String()},
 			status:   http.StatusNotFound,
 			bodyWant: `{"error_title":"Error","message":"User not found"}`,
-			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
+			setup: func(s *userHandlerServiceMock, l *userHandlerLoggerMock) {
 				s.On("GetUserById", userID).Return(nil, nil).Once()
+				l.On("WriteLogError", "User not found for ID: "+userID.String(), mock.Anything).Return().Once()
 			},
 		},
 		{
