@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
@@ -38,6 +39,27 @@ func TestUser_GetExecUserId(t *testing.T) {
 	user := &User{}
 	assert.Equal(t, 1, user.GetExecUserId())
 	assert.Equal(t, 42, user.GetExecUserId(42))
+}
+
+func TestUser_SetTraceInfoInserted(t *testing.T) {
+	user := &User{}
+	require.NoError(t, user.SetTraceInfoInserted(42))
+	require.False(t, user.IsDeleted)
+	require.Equal(t, int64(42), user.InsBy)
+	require.Equal(t, int64(42), user.UpdBy)
+	require.NotEmpty(t, user.InsAt)
+	require.Equal(t, user.InsAt, user.UpdAt)
+	_, err := time.Parse(time.RFC3339Nano, user.InsAt)
+	require.NoError(t, err)
+}
+
+func TestUser_SetTraceInfoUpdated(t *testing.T) {
+	user := &User{UpdAt: "old", UpdBy: 7}
+	require.NoError(t, user.SetTraceInfoUpdated(42))
+	require.NotEqual(t, "old", user.UpdAt)
+	require.Equal(t, int64(42), user.UpdBy)
+	_, err := time.Parse(time.RFC3339Nano, user.UpdAt)
+	require.NoError(t, err)
 }
 
 func TestUser_ValidateUnique(t *testing.T) {

@@ -23,10 +23,11 @@ type repositoryStringUtilsMock struct {
 
 type repositoryPostgresClientMock struct {
 	db     *gorm.DB
+	dbErr  error
 	config *config.ConfigPostgres
 }
 
-func (m repositoryPostgresClientMock) GetDB() (*gorm.DB, error)            { return m.db, nil }
+func (m repositoryPostgresClientMock) GetDB() (*gorm.DB, error)            { return m.db, m.dbErr }
 func (repositoryPostgresClientMock) GetDNS() string                        { return "" }
 func (m repositoryPostgresClientMock) GetConfigDB() *config.ConfigPostgres { return m.config }
 func (repositoryPostgresClientMock) OpenDB() error                         { return nil }
@@ -383,5 +384,47 @@ func TestUserRepositoryPostgres_DeleteUserSoftNotFound(t *testing.T) {
 
 	err := repo.DeleteUserSoft(id)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_InitAdminUserGetDBError(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	wantErr := errors.New("database unavailable")
+	repo.(*UserRepositoryPostgresImpl).postgresDB = repositoryPostgresClientMock{dbErr: wantErr}
+
+	got, err := repo.InitAdminUser()
+	require.Nil(t, got)
+	require.ErrorIs(t, err, wantErr)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_InitAdminUserAlreadyExists(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	id := uuid.New()
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
+		WithArgs("admin", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "admin", "admin@example.com"))
+
+	got, err := repo.InitAdminUser()
+	require.NoError(t, err)
+	require.Equal(t, id, got.ID)
+	require.Equal(t, "admin", got.Username)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_InitAdminUserCreatesMissingAdmin(t *testing.T) {
+	repo, mock := newMockUserRepository(t)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
+		WithArgs("admin", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}))
+	expectUserUniquenessChecks(mock, "admin", "admin@example.com")
+	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "users"`)).
+		WillReturnRows(sqlmock.NewRows([]string{"order_no"}).AddRow(1))
+
+	got, err := repo.InitAdminUser()
+	require.NoError(t, err)
+	require.Equal(t, "admin", got.Username)
+	require.Equal(t, "hashed:admin-secret", got.Password)
+	require.Equal(t, "admin@example.com", got.Email)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

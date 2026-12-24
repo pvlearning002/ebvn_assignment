@@ -49,6 +49,27 @@ func TestJWTGenerator(t *testing.T) {
 	}
 }
 
+func TestNewJwtGeneratorUtilsDefault(t *testing.T) {
+	t.Setenv("CONFIG_PRIVATE_KEY_PATH", filepath.Join(t.TempDir(), "missing.pem"))
+	if _, err := NewJwtGeneratorUtilsDefault(); err == nil {
+		t.Fatal("expected missing private key error")
+	}
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPath := writePEM(t, "private.pem", pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	t.Setenv("CONFIG_PRIVATE_KEY_PATH", keyPath)
+	generator, err := NewJwtGeneratorUtilsDefault()
+	if err != nil {
+		t.Fatalf("NewJwtGeneratorUtilsDefault() error = %v", err)
+	}
+	if generator == nil {
+		t.Fatal("NewJwtGeneratorUtilsDefault() returned nil generator")
+	}
+}
+
 func TestJWTValidator(t *testing.T) {
 	if _, err := NewJwtValidatorUtils(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("expected file read error")

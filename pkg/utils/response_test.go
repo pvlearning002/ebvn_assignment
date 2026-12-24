@@ -2,11 +2,39 @@ package utils
 
 import (
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 )
+
+func TestResponseUtils_AuthHeaderMissing(t *testing.T) {
+	cfg := config.ConfigError{ErrorTitle: "Error", ErrorAuthHeaderMissing: "missing auth header"}
+	got := NewResponseUtils(cfg).GetErrorAuthHeaderMissing()
+	if want := (ResponseMessage{Title: cfg.ErrorTitle, Message: cfg.ErrorAuthHeaderMissing}); got != want {
+		t.Fatalf("response = %#v, want %#v", got, want)
+	}
+}
+
+func TestResponseUtils_UserNotFound(t *testing.T) {
+	cfg := config.ConfigError{ErrorTitle: "Error", ErrorUserNotFound: "user not found"}
+	got := NewResponseUtils(cfg).GetErrorUserNotFound()
+	if want := (ResponseMessage{Title: cfg.ErrorTitle, Message: cfg.ErrorUserNotFound}); got != want {
+		t.Fatalf("response = %#v, want %#v", got, want)
+	}
+}
+
+func TestResponseUtils_LoginFailed(t *testing.T) {
+	cfg := config.ConfigError{ErrorTitle: "Error", ErrorInvalidUsernameOrPassword: "invalid credentials"}
+	code, got := NewResponseUtils(cfg).GetErrorLoginFailed()
+	if code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", code, http.StatusUnauthorized)
+	}
+	if want := (ResponseMessage{Title: cfg.ErrorTitle, Message: cfg.ErrorInvalidUsernameOrPassword}); got != want {
+		t.Fatalf("response = %#v, want %#v", got, want)
+	}
+}
 
 func TestNewResponseUtils(t *testing.T) {
 	cfgError := config.ConfigError{

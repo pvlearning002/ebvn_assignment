@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -26,6 +28,15 @@ type postgresClientUtils struct {
 	cfgPostgres *config.ConfigPostgres
 	cfgError    *config.ConfigError
 	db          *gorm.DB
+	openDB      func() (*gorm.DB, error)
+	newMigrator func(string, string, *sql.DB) (postgresMigration, error)
+}
+
+type postgresMigration interface {
+	Version() (uint, bool, error)
+	Force(int) error
+	Up() error
+	Close() (error, error)
 }
 
 func NewPostgresClientUtils(
@@ -60,7 +71,11 @@ func (self *postgresClientUtils) OpenDB() error {
 		return nil
 	}
 
-	db, err := gorm.Open(postgres.Open(self.GetDNS()))
+	openDB := self.openDB
+	if openDB == nil {
+		openDB = func() (*gorm.DB, error) { return gorm.Open(postgres.Open(self.GetDNS())) }
+	}
+	db, err := openDB()
 	if err != nil {
 		return err
 	}
@@ -98,11 +113,7 @@ func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string) error {
 	if err != nil {
 		return err
 	}
-	postgresDriver, err := migratePostgres.WithInstance(sqlDB, &migratePostgres.Config{})
-	if err != nil {
-		return err
-	}
-	migrateInstance, err := migrate.NewWithDatabaseInstance(migrationPath, self.db.Name(), postgresDriver)
+	migrateInstance, err := self.migrationFactory()(migrationPath, self.db.Name(), sqlDB)
 	if err != nil {
 		return err
 	}
@@ -138,12 +149,35 @@ func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string) error {
 		return err
 	}
 
-	if _, err := migrateInstance.Close(); err != nil {
+	sourceCloseErr, databaseCloseErr := migrateInstance.Close()
+	if closeErr := errors.Join(sourceCloseErr, databaseCloseErr); closeErr != nil {
 		closed = true
 		self.db = nil
-		return err
+		return closeErr
 	}
 	closed = true
 	self.db = nil
 	return self.OpenDB()
+}
+
+func (self *postgresClientUtils) migrationFactory() func(string, string, *sql.DB) (postgresMigration, error) {
+	if self.newMigrator != nil {
+		return self.newMigrator
+	}
+	return newPostgresMigrator
+}
+
+func newPostgresMigrator(migrationPath, dbName string, sqlDB *sql.DB) (postgresMigration, error) {
+	if sqlDB == nil {
+		return nil, fmt.Errorf("database is nil")
+	}
+	postgresDriver, err := migratePostgres.WithInstance(sqlDB, &migratePostgres.Config{})
+	if err != nil {
+		return nil, err
+	}
+	migration, err := migrate.NewWithDatabaseInstance(migrationPath, dbName, postgresDriver)
+	if err != nil {
+		return nil, err
+	}
+	return migration, nil
 }
