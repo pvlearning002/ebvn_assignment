@@ -118,3 +118,26 @@ func (self *UserRepositoryPostgresImpl) Login(username, password string) (*model
 	}
 	return &user, nil
 }
+
+func (self *UserRepositoryPostgresImpl) InitAdminUser() (*model.User, error) {
+	db, err := self.postgresDB.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	self.db = db
+
+	cfgPostgres := self.postgresDB.GetConfigDB()
+	adminUser, err := self.GetUserByUsername(cfgPostgres.AdminUsername)
+	if err != nil {
+		adminUser = &model.User{
+			Username: cfgPostgres.AdminUsername,
+			Password: cfgPostgres.AdminPassword,
+			Email:    cfgPostgres.AdminEmail,
+			FName:    cfgPostgres.AdminFirstname,
+			MName:    cfgPostgres.AdminMiddlename,
+			LName:    cfgPostgres.AdminLastname,
+		}
+		return self.CreateUser(adminUser)
+	}
+	return adminUser, nil
+}

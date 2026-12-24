@@ -107,6 +107,10 @@ func (self *engine) initRoutes() {
 	userRepo := repository_user.NewUserRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
 	// Initialize user service
 	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
+	// init admin user
+	if _, err := userRepo.InitAdminUser(); err != nil {
+		(*self.logger).WriteLogError(err.Error())
+	}
 	// Initialize user handler
 	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response, *self.cfg)
 	jwtMiddleWare := middleware.NewJwtAuth(*self.jwtValidator, *self.response, *self.cfg)

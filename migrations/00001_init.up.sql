@@ -1,6 +1,6 @@
-CREATE TABLE public.users (
+CREATE TABLE IF NOT EXISTS public.users (
 	id uuid NOT NULL,
-	order_no bigserial NULL,
+	order_no bigserial,
 	username text NULL,
 	"password" text NULL,
 	email text NULL,

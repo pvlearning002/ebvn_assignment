@@ -21,14 +21,18 @@ type repositoryStringUtilsMock struct {
 	compare func(string, string) (bool, error)
 }
 
-type repositoryPostgresClientMock struct{ db *gorm.DB }
+type repositoryPostgresClientMock struct {
+	db     *gorm.DB
+	config *config.ConfigPostgres
+}
 
-func (m repositoryPostgresClientMock) GetDB() (*gorm.DB, error)     { return m.db, nil }
-func (repositoryPostgresClientMock) GetDNS() string                 { return "" }
-func (repositoryPostgresClientMock) OpenDB() error                  { return nil }
-func (repositoryPostgresClientMock) CloseDB() error                 { return nil }
-func (repositoryPostgresClientMock) PingDB() error                  { return nil }
-func (repositoryPostgresClientMock) MigrateDBPostgres(string) error { return nil }
+func (m repositoryPostgresClientMock) GetDB() (*gorm.DB, error)            { return m.db, nil }
+func (repositoryPostgresClientMock) GetDNS() string                        { return "" }
+func (m repositoryPostgresClientMock) GetConfigDB() *config.ConfigPostgres { return m.config }
+func (repositoryPostgresClientMock) OpenDB() error                         { return nil }
+func (repositoryPostgresClientMock) CloseDB() error                        { return nil }
+func (repositoryPostgresClientMock) PingDB() error                         { return nil }
+func (repositoryPostgresClientMock) MigrateDBPostgres(string) error        { return nil }
 
 func (m repositoryStringUtilsMock) GenerateRandomString(int) (string, error) { return "", nil }
 func (m repositoryStringUtilsMock) HashString(value string) (string, error) {
@@ -65,7 +69,13 @@ func newMockUserRepository(t *testing.T) (UserRepository, sqlmock.Sqlmock) {
 	configErr, err := config.NewConfigError()
 	require.NoError(t, err)
 	logger := utils.NewLoggerUtils()
-	repo := NewUserRepositoryPostgres(repositoryPostgresClientMock{db: db}, &logger, repositoryStringUtilsMock{}, configErr).(*UserRepositoryPostgresImpl)
+	repo := NewUserRepositoryPostgres(repositoryPostgresClientMock{
+		db: db,
+		config: &config.ConfigPostgres{
+			AdminUsername: "admin", AdminPassword: "admin-secret", AdminEmail: "admin@example.com",
+			AdminFirstname: "Admin", AdminMiddlename: "A", AdminLastname: "User",
+		},
+	}, &logger, repositoryStringUtilsMock{}, configErr).(*UserRepositoryPostgresImpl)
 	return repo, mock
 }
 

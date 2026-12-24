@@ -5,6 +5,7 @@ import (
 
 	"github.com/golang-migrate/migrate/v4"
 	migratePostgres "github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"gorm.io/driver/postgres"
 	gorm "gorm.io/gorm"
@@ -13,6 +14,7 @@ import (
 type PostgresClientUtils interface {
 	GetDB() (*gorm.DB, error)
 	GetDNS() string
+	GetConfigDB() *config.ConfigPostgres
 	OpenDB() error
 	CloseDB() error
 	PingDB() error
@@ -30,13 +32,10 @@ func NewPostgresClientUtils(
 	cfg *config.Config,
 	cfgPostgres *config.ConfigPostgres,
 	cfgError *config.ConfigError) PostgresClientUtils {
-	dns := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=%s TimeZone=%s", cfgPostgres.Host, cfgPostgres.User, cfgPostgres.Password, cfgPostgres.DBName, cfgPostgres.Port, cfgPostgres.SSLMode, cfgPostgres.Timezone)
-	db, _ := gorm.Open(postgres.Open(dns))
 	return &postgresClientUtils{
 		cfg:         cfg,
 		cfgPostgres: cfgPostgres,
 		cfgError:    cfgError,
-		db:          db,
 	}
 }
 
@@ -52,7 +51,15 @@ func (self *postgresClientUtils) GetDNS() string {
 	return fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%d sslmode=%s TimeZone=%s", self.cfgPostgres.Host, self.cfgPostgres.User, self.cfgPostgres.Password, self.cfgPostgres.DBName, self.cfgPostgres.Port, self.cfgPostgres.SSLMode, self.cfgPostgres.Timezone)
 }
 
+func (self *postgresClientUtils) GetConfigDB() *config.ConfigPostgres {
+	return self.cfgPostgres
+}
+
 func (self *postgresClientUtils) OpenDB() error {
+	if self.db != nil {
+		return nil
+	}
+
 	db, err := gorm.Open(postgres.Open(self.GetDNS()))
 	if err != nil {
 		return err
@@ -99,6 +106,44 @@ func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string) error {
 	if err != nil {
 		return err
 	}
+	closed := false
+	defer func() {
+		if !closed {
+			_, _ = migrateInstance.Close()
+			self.db = nil
+		}
+	}()
 
-	return migrateInstance.Up()
+	// PostgreSQL rolls back a failed CREATE TABLE statement. If the first
+	// migration was marked dirty before creating users, reset that version so
+	// the corrected migration can be retried safely.
+	version, dirty, err := migrateInstance.Version()
+	if err == nil && dirty && version == 1 {
+		var usersTable *string
+		if err := sqlDB.QueryRow("SELECT to_regclass('users')::text").Scan(&usersTable); err != nil {
+			return err
+		}
+		if usersTable == nil {
+			if err := migrateInstance.Force(0); err != nil {
+				return err
+			}
+		}
+	}
+
+	err = migrateInstance.Up()
+	if err == migrate.ErrNoChange {
+		err = nil
+	}
+	if err != nil {
+		return err
+	}
+
+	if _, err := migrateInstance.Close(); err != nil {
+		closed = true
+		self.db = nil
+		return err
+	}
+	closed = true
+	self.db = nil
+	return self.OpenDB()
 }

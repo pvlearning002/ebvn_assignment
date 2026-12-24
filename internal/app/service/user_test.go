@@ -56,6 +56,13 @@ func (m *userServiceRepoMock) Login(username, password string) (*model.User, err
 	}
 	return a.Get(0).(*model.User), a.Error(1)
 }
+func (m *userServiceRepoMock) InitAdminUser() (*model.User, error) {
+	a := m.Called()
+	if a.Get(0) == nil {
+		return nil, a.Error(1)
+	}
+	return a.Get(0).(*model.User), a.Error(1)
+}
 
 type userServiceStringMock struct{ mock.Mock }
 
@@ -115,7 +122,8 @@ func TestUserService_CreateUser(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		u := &model.User{Username: "alice", Password: "plain"}
 		repo := new(userServiceRepoMock)
-		repo.On("CreateUser", u, mock.Anything).Return(u, nil).Once()
+		// CreateUser should forward an empty executor list unchanged when none is supplied.
+		repo.On("CreateUser", u, []int(nil)).Return(u, nil).Once()
 
 		got, err := newTestUserService(repo, new(userServiceLoggerMock), config.ConfigError{}).CreateUser(u)
 		require.NoError(t, err)

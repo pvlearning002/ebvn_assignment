@@ -14,4 +14,5 @@ type UserRepository interface {
 	DeleteUserSoft(id uuid.UUID, execUser ...int) error
 	GetUserByUsername(username string) (*model.User, error)
 	Login(username string, password string) (*model.User, error)
+	InitAdminUser() (*model.User, error)
 }

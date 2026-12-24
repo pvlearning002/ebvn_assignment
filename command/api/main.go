@@ -47,6 +47,9 @@ func main() {
 	if err != nil {
 		panic(fmt.Errorf("Cannot connect to postgres sql: %w", err))
 	}
+	if err := postgresDB.MigrateDBPostgres(cfg.MigrationPath); err != nil {
+		panic(fmt.Errorf("run postgres migrations from %q: %w", cfg.MigrationPath, err))
+	}
 
 	engine, err := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger, &jwtGenerator, &jwtValidator, &postgresDB)
 	if err != nil {

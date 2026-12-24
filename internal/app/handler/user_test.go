@@ -44,6 +44,14 @@ func (m *userHandlerServiceMock) GetUserById(id uuid.UUID) (*model.User, error) 
 	return a.Get(0).(*model.User), a.Error(1)
 }
 
+func (m *userHandlerServiceMock) InitAdminUser() (*model.User, error) {
+	a := m.Called()
+	if a.Get(0) == nil {
+		return nil, a.Error(1)
+	}
+	return a.Get(0).(*model.User), a.Error(1)
+}
+
 type userHandlerLoggerMock struct{ mock.Mock }
 
 func (m *userHandlerLoggerMock) SetLogLevel(s string)               { m.Called(s) }

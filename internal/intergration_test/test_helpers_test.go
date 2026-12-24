@@ -18,15 +18,17 @@ import (
 // sqlitePostgresClient adapts the in-memory test database to the database
 // interface used by the API. Integration tests do not open a real Postgres DB.
 type sqlitePostgresClient struct {
-	db *gorm.DB
+	db     *gorm.DB
+	config *config.ConfigPostgres
 }
 
-func (c *sqlitePostgresClient) GetDB() (*gorm.DB, error)       { return c.db, nil }
-func (c *sqlitePostgresClient) GetDNS() string                 { return "sqlite::memory:" }
-func (c *sqlitePostgresClient) OpenDB() error                  { return nil }
-func (c *sqlitePostgresClient) CloseDB() error                 { return nil }
-func (c *sqlitePostgresClient) PingDB() error                  { return nil }
-func (c *sqlitePostgresClient) MigrateDBPostgres(string) error { return nil }
+func (c *sqlitePostgresClient) GetDB() (*gorm.DB, error)            { return c.db, nil }
+func (c *sqlitePostgresClient) GetDNS() string                      { return "sqlite::memory:" }
+func (c *sqlitePostgresClient) GetConfigDB() *config.ConfigPostgres { return c.config }
+func (c *sqlitePostgresClient) OpenDB() error                       { return nil }
+func (c *sqlitePostgresClient) CloseDB() error                      { return nil }
+func (c *sqlitePostgresClient) PingDB() error                       { return nil }
+func (c *sqlitePostgresClient) MigrateDBPostgres(string) error      { return nil }
 
 func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *config.Config, *config.ConfigPaths, *config.ConfigHealthCheck) {
 	t.Helper()
@@ -54,7 +56,10 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 	if err := db.AutoMigrate(&model.User{}); err != nil {
 		t.Fatalf("migrate integration database: %v", err)
 	}
-	var postgresClient utils.PostgresClientUtils = &sqlitePostgresClient{db: db}
+	var postgresClient utils.PostgresClientUtils = &sqlitePostgresClient{
+		db:     db,
+		config: config.CreateNewConfigPostgres(),
+	}
 
 	logger := utils.NewLoggerUtils()
 	response := utils.NewResponseUtils(*cfgError)

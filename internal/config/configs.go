@@ -28,6 +28,7 @@ type Config struct {
 	ClaimsKey             string `default:"claims" envconfig:"CLAIMS_KEY"`
 	UserIDKey             string `default:"sub" envconfig:"USER_ID_KEY"`
 	AuthHeaderPrefix      string `default:"Bearer" envconfig:"AUTH_HEADER_PREFIX"`
+	MigrationPath         string `default:"file://./migrations" envconfig:"MIGRATION_PATH"`
 }
 
 func NewConfig() (*Config, error) {
@@ -214,13 +215,19 @@ func CreateNewConfigRedis() *ConfigRedis {
 }
 
 type ConfigPostgres struct {
-	Host     string `default:"localhost" envconfig:"DB_POSTGRES_HOST"`
-	User     string `default:"admin" envconfig:"DB_POSTGRES_USER"`
-	Password string `default:"admin" envconfig:"DB_POSTGRES_PASSWORD"`
-	DBName   string `default:"bookmark" envconfig:"DB_POSTGRES_DBNAME"`
-	Port     int    `default:"5432" envconfig:"DB_POSTGRES_PORT"`
-	SSLMode  string `default:"disable" envconfig:"DB_POSTGRES_SSLMODE"`
-	Timezone string `default:"UTC" envconfig:"DB_POSTGRES_TIMEZONE"`
+	Host            string `default:"localhost" envconfig:"DB_POSTGRES_HOST"`
+	User            string `default:"admin" envconfig:"DB_POSTGRES_USER"`
+	Password        string `default:"admin" envconfig:"DB_POSTGRES_PASSWORD"`
+	DBName          string `default:"bookmark" envconfig:"DB_POSTGRES_DBNAME"`
+	Port            int    `default:"5432" envconfig:"DB_POSTGRES_PORT"`
+	SSLMode         string `default:"disable" envconfig:"DB_POSTGRES_SSLMODE"`
+	Timezone        string `default:"UTC" envconfig:"DB_POSTGRES_TIMEZONE"`
+	AdminUsername   string `default:"admin" envconfig:"ADMIN_USERNAME"`
+	AdminPassword   string `default:"admin" envconfig:"ADMIN_PASSWORD"`
+	AdminEmail      string `default:"admin@example.com" envconfig:"ADMIN_EMAIL"`
+	AdminFirstname  string `default:"John" envconfig:"Admin_Firstname"`
+	AdminMiddlename string `default:"Frank" envconfig:"Admin_MiddleName"`
+	AdminLastname   string `default:"Kenedy" envconfig:"Admin_Lastname"`
 }
 
 func NewConfigPostgres() (*ConfigPostgres, error) {
