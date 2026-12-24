@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -12,89 +11,59 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestNewPostgresClientUtils(t *testing.T) {
-	cfgPostgres := config.ConfigPostgres{
-		Host: "db.example.com", User: "app", Password: "secret",
-		DBName: "app_db", Port: 5544, SSLMode: "require", Timezone: "Asia/Kuala_Lumpur",
-	}
-
-	utils := NewPostgresClientUtils(config.Config{}, cfgPostgres, config.ConfigError{})
-	require.NotNil(t, utils)
-	assert.IsType(t, &postgresClientUtils{}, utils)
-	assert.Equal(t, "host=db.example.com user=app password=secret dbname=app_db port=5544 sslmode=require TimeZone=Asia/Kuala_Lumpur", utils.GetDNS())
-	_, err := utils.(*postgresClientUtils).openDB("not a valid PostgreSQL DSN")
-	assert.Error(t, err)
-}
-
 func TestPostgresClientUtils_GetDNS(t *testing.T) {
-	utils := &postgresClientUtils{cfgPostgres: config.ConfigPostgres{
+	client := &postgresClientUtils{cfgPostgres: &config.ConfigPostgres{
 		Host: "localhost", User: "admin", Password: "p@ss word",
 		DBName: "bookmark", Port: 5432, SSLMode: "disable", Timezone: "UTC",
 	}}
 
-	assert.Equal(t, "host=localhost user=admin password=p@ss word dbname=bookmark port=5432 sslmode=disable TimeZone=UTC", utils.GetDNS())
+	assert.Equal(t, "host=localhost user=admin password=p@ss word dbname=bookmark port=5432 sslmode=disable TimeZone=UTC", client.GetDNS())
 }
 
-func TestPostgresClientUtils_NewPostgresClient(t *testing.T) {
-	utils := NewPostgresClientUtils(config.Config{}, config.ConfigPostgres{
-		Host: "localhost", User: "test", Password: "test",
-		DBName: "test", Port: 5432, SSLMode: "disable", Timezone: "UTC",
-	}, config.ConfigError{}).(*postgresClientUtils)
-
-	sqlDB, mock, err := sqlmock.New()
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	wantDB, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{DisableAutomaticPing: true})
-	require.NoError(t, err)
-	wantDNS := utils.GetDNS()
-	utils.openDB = func(gotDNS string) (*gorm.DB, error) {
-		assert.Equal(t, wantDNS, gotDNS)
-		return wantDB, nil
-	}
-
-	db, err := utils.NewPostgresClient()
-	require.NoError(t, err)
-	assert.Same(t, wantDB, db)
-	require.NoError(t, mock.ExpectationsWereMet())
+func TestPostgresClientUtils_CloseDBWithoutDatabase(t *testing.T) {
+	client := &postgresClientUtils{}
+	assert.NoError(t, client.CloseDB())
 }
 
-func TestPostgresClientUtils_NewPostgresClientReturnsError(t *testing.T) {
-	utils := NewPostgresClientUtils(config.Config{}, config.ConfigPostgres{}, config.ConfigError{}).(*postgresClientUtils)
-	wantErr := errors.New("postgres unavailable")
-	utils.openDB = func(string) (*gorm.DB, error) { return nil, wantErr }
+func TestPostgresClientUtils_PingDBWithoutDatabase(t *testing.T) {
+	client := &postgresClientUtils{}
+	assert.EqualError(t, client.PingDB(), "database is not open")
+}
 
-	db, err := utils.NewPostgresClient()
-	assert.Nil(t, db)
-	assert.ErrorIs(t, err, wantErr)
+func TestPostgresClientUtils_MigrateDBPostgresWithoutDatabase(t *testing.T) {
+	client := &postgresClientUtils{}
+	assert.EqualError(t, client.MigrateDBPostgres("file://migrations"), "database is not open")
 }
 
 func TestPostgresClientUtils_CloseDB(t *testing.T) {
 	sqlDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{DisableAutomaticPing: true})
 	require.NoError(t, err)
 
+	client := &postgresClientUtils{db: db}
 	mock.ExpectClose()
-	require.NoError(t, NewPostgresClientUtils(config.Config{}, config.ConfigPostgres{}, config.ConfigError{}).CloseDB(db))
+	require.NoError(t, client.CloseDB())
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestPostgresClientUtils_PingDB(t *testing.T) {
 	sqlDB, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
 	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{DisableAutomaticPing: true})
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
 
+	client := &postgresClientUtils{db: db}
 	mock.ExpectPing()
-	require.NoError(t, NewPostgresClientUtils(config.Config{}, config.ConfigPostgres{}, config.ConfigError{}).PingDB(db))
+	require.NoError(t, client.PingDB())
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestPostgresClientUtils_DBMethodsReturnErrorForInvalidDB(t *testing.T) {
-	utils := NewPostgresClientUtils(config.Config{}, config.ConfigPostgres{}, config.ConfigError{})
-	db := &gorm.DB{Config: &gorm.Config{}}
+func TestPostgresClientUtils_DBMethodsReturnErrorForInvalidDatabase(t *testing.T) {
+	client := &postgresClientUtils{db: &gorm.DB{Config: &gorm.Config{}}}
 
-	assert.Error(t, utils.CloseDB(db))
-	assert.Error(t, utils.PingDB(db))
+	assert.Error(t, client.CloseDB())
+	assert.Error(t, client.PingDB())
+	assert.Error(t, client.MigrateDBPostgres("file://migrations"))
 }

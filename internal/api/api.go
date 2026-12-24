@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 	// cSpell:ignore pvlearning ebvn
 	"github.com/pvlearning002/ebvn_assignment/docs"
-	_ "github.com/pvlearning002/ebvn_assignment/docs"
 	"github.com/pvlearning002/ebvn_assignment/internal/api/middleware"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/handler"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/repository"
@@ -17,7 +16,6 @@ import (
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	"gorm.io/gorm"
 )
 
 type Engine interface {
@@ -38,8 +36,8 @@ type engine struct {
 	response       *utils.ResponseUtils
 	logger         *utils.LoggerUtils
 	jwtGenerator   *utils.JwtGeneratorUtils
-	db             *gorm.DB
-	jwtValidator   utils.JwtValidatorUtils
+	jwtValidator   *utils.JwtValidatorUtils
+	postgresDB     *utils.PostgresClientUtils
 }
 
 func NewEngine(cfg *config.Config,
@@ -53,7 +51,9 @@ func NewEngine(cfg *config.Config,
 	response *utils.ResponseUtils,
 	logger *utils.LoggerUtils,
 	jwtGenerator *utils.JwtGeneratorUtils,
-	db *gorm.DB) (Engine, error) {
+	jwtValidator *utils.JwtValidatorUtils,
+	postgresDB *utils.PostgresClientUtils,
+) (Engine, error) {
 	app := &engine{
 		app:            gin.Default(),
 		cfg:            cfg,
@@ -67,13 +67,10 @@ func NewEngine(cfg *config.Config,
 		response:       response,
 		logger:         logger,
 		jwtGenerator:   jwtGenerator,
-		db:             db,
+		jwtValidator:   jwtValidator,
+		postgresDB:     postgresDB,
 	}
-	jwtValidator, err := utils.NewJwtValidatorUtils(cfg.PublicKeyPath)
-	if err != nil {
-		return nil, err
-	}
-	app.jwtValidator = jwtValidator
+
 	app.initRoutes()
 	return app, nil
 }
@@ -107,12 +104,12 @@ func (self *engine) initRoutes() {
 	// Initialize shorten URL handler
 	shortenURLHandler := handler.NewShortenURLHandler(shortenURLService, *self.cfg, *self.cfgError, *self.response, *self.cfgParameter, *self.logger)
 
-	userRepo := repository_user.NewUserRepositoryPostgres(self.db, *self.logger, *self.stringUtils, self.cfgError)
+	userRepo := repository_user.NewUserRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
 	// Initialize user service
 	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
 	// Initialize user handler
 	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response, *self.cfg)
-	jwtMiddleWare := middleware.NewJwtAuth(self.jwtValidator, *self.response, *self.cfg)
+	jwtMiddleWare := middleware.NewJwtAuth(*self.jwtValidator, *self.response, *self.cfg)
 
 	// Register Swagger route
 	self.app.GET(self.cfgPaths.PathSwagger, ginSwagger.WrapHandler(swaggerFiles.Handler))

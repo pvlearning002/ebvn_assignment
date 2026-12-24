@@ -7,38 +7,41 @@ import (
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
 	"github.com/pvlearning002/ebvn_assignment/pkg/utils"
-	gorm "gorm.io/gorm"
+	"gorm.io/gorm"
 )
 
 type UserRepositoryPostgresImpl struct {
 	db          *gorm.DB
-	logger      utils.LoggerUtils
+	postgresDB  utils.PostgresClientUtils
+	logger      *utils.LoggerUtils
 	stringUtils utils.StringUtils
 	configError *config.ConfigError
 }
 
-func NewUserRepositoryPostgres(db *gorm.DB, logger utils.LoggerUtils, stringUtils utils.StringUtils, configError *config.ConfigError) UserRepository {
-	return &UserRepositoryPostgresImpl{db: db, logger: logger, stringUtils: stringUtils, configError: configError}
+func NewUserRepositoryPostgres(postgresDB utils.PostgresClientUtils, logger *utils.LoggerUtils, stringUtils utils.StringUtils, configError *config.ConfigError) UserRepository {
+	db, _ := postgresDB.GetDB()
+	return &UserRepositoryPostgresImpl{
+		db:          db,
+		postgresDB:  postgresDB,
+		logger:      logger,
+		stringUtils: stringUtils,
+		configError: configError,
+	}
 }
 
 func (self *UserRepositoryPostgresImpl) hashPassword(user *model.User) (string, error) {
-	result := ""
-	if user.Password != "" {
-		pwd, err := self.stringUtils.HashString(user.Password)
-		if err != nil {
-			return result, err
-		}
-		result = pwd
+	if user.Password == "" {
+		return "", nil
 	}
-	return result, nil
+	return self.stringUtils.HashString(user.Password)
 }
 
 func (self *UserRepositoryPostgresImpl) CreateUser(user *model.User, execUser ...int) (*model.User, error) {
-	pwd, err := self.hashPassword(user)
+	password, err := self.hashPassword(user)
 	if err != nil {
 		return nil, err
 	}
-	user.Password = pwd
+	user.Password = password
 	user.SetTraceInfoInserted(execUser...)
 	if err := self.db.Create(user).Error; err != nil {
 		return nil, err
@@ -48,8 +51,7 @@ func (self *UserRepositoryPostgresImpl) CreateUser(user *model.User, execUser ..
 
 func (self *UserRepositoryPostgresImpl) GetUserByID(id uuid.UUID) (*model.User, error) {
 	var user model.User
-	err := self.db.Where("id = ?", id).First(&user).Error
-	if err != nil {
+	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
 		return nil, err
 	}
 	return &user, nil
@@ -65,11 +67,11 @@ func (self *UserRepositoryPostgresImpl) ChangePassword(id uuid.UUID, newPassword
 	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
 		return err
 	}
-	pwd, err := self.hashPassword(&model.User{Password: newPassword})
+	password, err := self.hashPassword(&model.User{Password: newPassword})
 	if err != nil {
 		return err
 	}
-	user.Password = pwd
+	user.Password = password
 	user.SetTraceInfoUpdated(execUser...)
 	return self.db.Save(&user).Error
 }
@@ -95,8 +97,7 @@ func (self *UserRepositoryPostgresImpl) DeleteUserSoft(id uuid.UUID, execUser ..
 
 func (self *UserRepositoryPostgresImpl) GetUserByUsername(username string) (*model.User, error) {
 	var user model.User
-	err := self.db.Where("username = ?", username).First(&user).Error
-	if err != nil {
+	if err := self.db.Where("username = ?", username).First(&user).Error; err != nil {
 		return nil, err
 	}
 	return &user, nil
@@ -115,6 +116,5 @@ func (self *UserRepositoryPostgresImpl) Login(username, password string) (*model
 	if !matches {
 		return nil, errors.New(self.configError.ErrorWrongPassword)
 	}
-
 	return &user, nil
 }

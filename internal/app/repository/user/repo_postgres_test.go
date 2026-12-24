@@ -21,6 +21,15 @@ type repositoryStringUtilsMock struct {
 	compare func(string, string) (bool, error)
 }
 
+type repositoryPostgresClientMock struct{ db *gorm.DB }
+
+func (m repositoryPostgresClientMock) GetDB() (*gorm.DB, error)     { return m.db, nil }
+func (repositoryPostgresClientMock) GetDNS() string                 { return "" }
+func (repositoryPostgresClientMock) OpenDB() error                  { return nil }
+func (repositoryPostgresClientMock) CloseDB() error                 { return nil }
+func (repositoryPostgresClientMock) PingDB() error                  { return nil }
+func (repositoryPostgresClientMock) MigrateDBPostgres(string) error { return nil }
+
 func (m repositoryStringUtilsMock) GenerateRandomString(int) (string, error) { return "", nil }
 func (m repositoryStringUtilsMock) HashString(value string) (string, error) {
 	if m.hash != nil {
@@ -55,7 +64,8 @@ func newMockUserRepository(t *testing.T) (UserRepository, sqlmock.Sqlmock) {
 	require.NoError(t, err)
 	configErr, err := config.NewConfigError()
 	require.NoError(t, err)
-	repo := NewUserRepositoryPostgres(db, utils.NewLoggerUtils(), repositoryStringUtilsMock{}, configErr).(*UserRepositoryPostgresImpl)
+	logger := utils.NewLoggerUtils()
+	repo := NewUserRepositoryPostgres(repositoryPostgresClientMock{db: db}, &logger, repositoryStringUtilsMock{}, configErr).(*UserRepositoryPostgresImpl)
 	return repo, mock
 }
 
