@@ -38,7 +38,7 @@ func main() {
 	postgresDB := utils.NewPostgresClientUtils(cfg, cfgPostgres, cfgError)
 
 	if cfg.InstanceID == cfg.StringEmpty {
-		cfg.InstanceID = uuid.New().String()
+		cfg.InstanceID = uuid.Must(uuid.NewV7()).String()
 	}
 
 	logger.SetLogLevel(cfg.LogLevel)

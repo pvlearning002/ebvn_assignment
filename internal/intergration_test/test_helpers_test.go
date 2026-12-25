@@ -37,7 +37,7 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 	cfg := config.CreateNewConfig()
 	cfg.PrivateKeyPath = filepath.Join("..", "..", "private.pem")
 	cfg.PublicKeyPath = filepath.Join("..", "..", "public.pem")
-	cfg.InstanceID = uuid.NewString()
+	cfg.InstanceID = uuid.Must(uuid.NewV7()).String()
 	cfgStatus := config.CreateNewConfigStatus()
 	cfgError := config.CreateNewConfigError()
 	cfgPaths := config.CreateNewConfigPaths()

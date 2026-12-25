@@ -48,7 +48,7 @@ func TestNewHealthCheck(t *testing.T) {
 }
 
 func TestHealthCheckService_GenerateHealthCheck(t *testing.T) {
-	validID := uuid.New()
+	validID := uuid.Must(uuid.NewV7())
 	tests := []struct {
 		name           string
 		instanceID     string
@@ -74,6 +74,7 @@ func TestHealthCheckService_GenerateHealthCheck(t *testing.T) {
 				InstanceID: validID, IsRedisConnected: false,
 			},
 		},
+		{name: "non-v7 UUID", instanceID: uuid.New().String(), wantParseError: true},
 		{name: "invalid UUID", instanceID: "invalid-uuid", wantParseError: true},
 		{name: "empty UUID", instanceID: "", wantParseError: true},
 	}
@@ -96,6 +97,7 @@ func TestHealthCheckService_GenerateHealthCheck(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantOutput, got)
+			assert.Equal(t, uuid.Version(7), got.InstanceID.Version())
 		})
 	}
 }

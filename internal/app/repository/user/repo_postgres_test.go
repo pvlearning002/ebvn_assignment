@@ -88,7 +88,7 @@ func TestNewUserRepositoryPostgres(t *testing.T) {
 
 func TestUserRepositoryPostgres_CreateUser(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Password: "secret", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.Must(uuid.NewV7())}, Username: "alice", Password: "secret", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "users"`)).
 		WillReturnRows(sqlmock.NewRows([]string{"order_no"}).AddRow(1))
@@ -128,7 +128,7 @@ func TestUserRepositoryPostgres_CreateUserDatabaseError(t *testing.T) {
 
 func TestUserRepositoryPostgres_GetUserByID(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "alice", "alice@example.com"))
@@ -143,7 +143,7 @@ func TestUserRepositoryPostgres_GetUserByID(t *testing.T) {
 
 func TestUserRepositoryPostgres_GetUserByIDNotFound(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}))
@@ -156,7 +156,7 @@ func TestUserRepositoryPostgres_GetUserByIDNotFound(t *testing.T) {
 
 func TestUserRepositoryPostgres_GetUserByUsername(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs("alice", 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "alice", "alice@example.com"))
@@ -183,7 +183,7 @@ func TestUserRepositoryPostgres_GetUserByUsernameNotFound(t *testing.T) {
 
 func TestUserRepositoryPostgres_Login(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{compare: func(value, hashed string) (bool, error) {
 		return value == "secret" && hashed == "hashed:secret", nil
 	}}
@@ -214,7 +214,7 @@ func TestUserRepositoryPostgres_LoginNotFound(t *testing.T) {
 
 func TestUserRepositoryPostgres_UpdateUser(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Password: "secret", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.Must(uuid.NewV7())}, Username: "alice", Password: "secret", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -228,7 +228,7 @@ func TestUserRepositoryPostgres_UpdateUserDoesNotHashPassword(t *testing.T) {
 	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{hash: func(string) (string, error) {
 		return "", errors.New("hash should not be called")
 	}}
-	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Password: "secret", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.Must(uuid.NewV7())}, Username: "alice", Password: "secret", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -243,7 +243,7 @@ func TestUserRepositoryPostgres_ChangePasswordHashError(t *testing.T) {
 	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{hash: func(string) (string, error) {
 		return "", wantErr
 	}}
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}).AddRow(id, "alice", "old-hash", "alice@example.com"))
@@ -255,7 +255,7 @@ func TestUserRepositoryPostgres_ChangePasswordHashError(t *testing.T) {
 
 func TestUserRepositoryPostgres_ChangePassword(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}).AddRow(id, "alice", "old-hash", "alice@example.com"))
@@ -268,7 +268,7 @@ func TestUserRepositoryPostgres_ChangePassword(t *testing.T) {
 
 func TestUserRepositoryPostgres_ChangePasswordNotFound(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}))
@@ -281,7 +281,7 @@ func TestUserRepositoryPostgres_ChangePasswordNotFound(t *testing.T) {
 func TestUserRepositoryPostgres_UpdateUserDatabaseError(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
 	wantErr := errors.New("update failed")
-	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.Must(uuid.NewV7())}, Username: "alice", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnError(wantErr)
 
@@ -308,7 +308,7 @@ func TestUserRepositoryPostgres_LoginCompareError(t *testing.T) {
 	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{compare: func(string, string) (bool, error) {
 		return false, wantErr
 	}}
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs("alice", 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}).AddRow(id, "alice", "hashed:secret", "alice@example.com"))
@@ -324,7 +324,7 @@ func TestUserRepositoryPostgres_LoginPasswordMismatch(t *testing.T) {
 	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{compare: func(string, string) (bool, error) {
 		return false, nil
 	}}
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs("alice", 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "password", "email"}).AddRow(id, "alice", "hashed:secret", "alice@example.com"))
@@ -337,7 +337,7 @@ func TestUserRepositoryPostgres_LoginPasswordMismatch(t *testing.T) {
 
 func TestUserRepositoryPostgres_DeleteUser(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "alice", "alice@example.com"))
@@ -351,7 +351,7 @@ func TestUserRepositoryPostgres_DeleteUser(t *testing.T) {
 
 func TestUserRepositoryPostgres_DeleteUserNotFound(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	wantErr := gorm.ErrRecordNotFound
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
@@ -364,7 +364,7 @@ func TestUserRepositoryPostgres_DeleteUserNotFound(t *testing.T) {
 
 func TestUserRepositoryPostgres_DeleteUserSoft(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email", "is_deleted"}).AddRow(id, "alice", "alice@example.com", false))
@@ -377,7 +377,7 @@ func TestUserRepositoryPostgres_DeleteUserSoft(t *testing.T) {
 
 func TestUserRepositoryPostgres_DeleteUserSoftNotFound(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE id = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs(id, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}))
@@ -400,7 +400,7 @@ func TestUserRepositoryPostgres_InitAdminUserGetDBError(t *testing.T) {
 
 func TestUserRepositoryPostgres_InitAdminUserAlreadyExists(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	id := uuid.New()
+	id := uuid.Must(uuid.NewV7())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 ORDER BY "users"."id" LIMIT $2`)).
 		WithArgs("admin", 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "admin", "admin@example.com"))

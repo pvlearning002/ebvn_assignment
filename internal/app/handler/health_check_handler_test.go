@@ -46,7 +46,7 @@ func TestNewHealthCheck(t *testing.T) {
 
 func TestHealthCheckHandler_GenerateHealthCheck_Success(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	instanceID := uuid.New()
+	instanceID := uuid.Must(uuid.NewV7())
 	want := &model.HealthCheckOutput{
 		Message:          "OK",
 		ServiceName:      "bookmark-service",

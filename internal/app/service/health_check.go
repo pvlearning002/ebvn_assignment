@@ -1,6 +1,8 @@
 package service
 
 import (
+	"errors"
+
 	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -35,6 +37,9 @@ func (self *healthCheckService) parseUUIDfromString(uuidValue string) (uuid.UUID
 	result, err := uuid.Parse(uuidValue)
 	if err != nil {
 		return uuid.Nil, err
+	}
+	if result.Version() != uuid.Version(7) {
+		return uuid.Nil, errors.New("instance ID must be a valid UUID v7")
 	}
 	return result, nil
 }

@@ -135,7 +135,7 @@ func TestUser_BeforeCreate(t *testing.T) {
 		db, mock := newUserModelDB(t)
 		expectUniqueCount(mock, "username", "alice", 0)
 		expectUniqueCount(mock, "email", "alice@example.com", 0)
-		id := uuid.New()
+		id := uuid.Must(uuid.NewV7())
 		user := &User{BaseDBColumns: BaseDBColumns{ID: id}, Username: "alice", Email: "alice@example.com"}
 
 		require.NoError(t, user.BeforeCreate(db))
