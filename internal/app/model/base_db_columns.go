@@ -18,42 +18,42 @@ type BaseDBColumns struct {
 	UpdBy     int64     `json:"updated_by" gorm:"column:upd_by; not null; default:1"`
 }
 
-func (b *BaseDBColumns) EnsureID() error {
-	if b.ID == uuid.Nil {
+func (self *BaseDBColumns) EnsureID() error {
+	if self.ID == uuid.Nil {
 		id, err := newUUIDV7()
 		if err != nil {
 			return err
 		}
-		b.ID = id
+		self.ID = id
 	}
 	return nil
 }
 
-func (b *BaseDBColumns) GetExecUserId(execUserId ...int) int {
+func (self *BaseDBColumns) GetExecUserId(execUserId ...int) int {
 	if len(execUserId) > 0 {
 		return execUserId[0]
 	}
 	return 1
 }
 
-func (b *BaseDBColumns) SetTraceInfoInserted(execUser ...int) error {
-	if err := b.EnsureID(); err != nil {
+func (self *BaseDBColumns) SetTraceInfoInserted(execUser ...int) error {
+	if err := self.EnsureID(); err != nil {
 		return err
 	}
 	now := time.Now().UTC()
-	updUser := b.GetExecUserId(execUser...)
-	b.IsDeleted = false
-	b.InsAt = now
-	b.InsBy = int64(updUser)
-	b.UpdAt = now
-	b.UpdBy = int64(updUser)
+	updUser := self.GetExecUserId(execUser...)
+	self.IsDeleted = false
+	self.InsAt = now
+	self.InsBy = int64(updUser)
+	self.UpdAt = now
+	self.UpdBy = int64(updUser)
 	return nil
 }
 
-func (b *BaseDBColumns) SetTraceInfoUpdated(execUser ...int) error {
+func (self *BaseDBColumns) SetTraceInfoUpdated(execUser ...int) error {
 	now := time.Now().UTC()
-	updUser := b.GetExecUserId(execUser...)
-	b.UpdAt = now
-	b.UpdBy = int64(updUser)
+	updUser := self.GetExecUserId(execUser...)
+	self.UpdAt = now
+	self.UpdBy = int64(updUser)
 	return nil
 }
