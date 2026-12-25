@@ -93,7 +93,7 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 			l.On("WriteLogError", err.Error(), mock.Anything).Return().Once()
 		}},
 		{name: "success", body: `{"username":"alice","password":"secret","email":"alice@example.com","first_name":"Alice"}`, status: http.StatusOK, bodyWant: `{"id":"00000000-0000-0000-0000-000000000001","order_no":7,"username":"alice","email":"alice@example.com","first_name":"Alice","middle_name":"","last_name":""}`, setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
-			u := &model.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrderNo: 7, Username: "alice", Password: "hashed", Email: "alice@example.com", FName: "Alice"}
+			u := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), OrderNo: 7}, Username: "alice", Password: "hashed", Email: "alice@example.com", FName: "Alice"}
 			s.On("CreateUser", mock.MatchedBy(func(got *model.User) bool {
 				return got.Username == "alice" && got.Password == "secret" && got.Email == "alice@example.com" && got.FName == "Alice" && got.MName == "" && got.LName == ""
 			}), mock.Anything).Return(u, nil).Once()
@@ -225,7 +225,7 @@ func TestUserHandler_GetSelfInfo(t *testing.T) {
 			name: "user id uuid type", setClaim: true, claims: jwt.MapClaims{"sub": userID},
 			status: http.StatusOK, wantUID: true,
 			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
-				s.On("GetUserById", userID).Return(&model.User{ID: userID, Username: "alice"}, nil).Once()
+				s.On("GetUserById", userID).Return(&model.User{BaseDBColumns: model.BaseDBColumns{ID: userID}, Username: "alice"}, nil).Once()
 			},
 		},
 		{
@@ -252,7 +252,7 @@ func TestUserHandler_GetSelfInfo(t *testing.T) {
 			status:  http.StatusOK,
 			wantUID: true,
 			setup: func(s *userHandlerServiceMock, _ *userHandlerLoggerMock) {
-				s.On("GetUserById", userID).Return(&model.User{ID: userID, OrderNo: 7, Username: "alice", Email: "alice@example.com"}, nil).Once()
+				s.On("GetUserById", userID).Return(&model.User{BaseDBColumns: model.BaseDBColumns{ID: userID, OrderNo: 7}, Username: "alice", Email: "alice@example.com"}, nil).Once()
 			},
 		},
 	}

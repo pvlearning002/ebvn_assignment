@@ -40,8 +40,11 @@ func TestGetUserLoginResponse(t *testing.T) {
 
 		before := time.Now()
 		got, err := GetUserLoginResponse(&User{
-			ID:      uuid.MustParse("00000000-0000-0000-0000-000000000001"),
-			OrderNo: 42, Username: "alice", FName: "Alice", LName: "Smith",
+			BaseDBColumns: BaseDBColumns{
+				ID:      uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+				OrderNo: 42,
+			},
+			Username: "alice", FName: "Alice", LName: "Smith",
 		})
 		after := time.Now()
 		require.NoError(t, err)

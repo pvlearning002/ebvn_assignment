@@ -9,7 +9,7 @@ import (
 )
 
 func TestNewUserResponse(t *testing.T) {
-	u := &User{ID: uuid.New(), OrderNo: 42, Username: "alice", Password: "must-not-leak", Email: "alice@example.com", FName: "Alice", MName: "M", LName: "Example"}
+	u := &User{BaseDBColumns: BaseDBColumns{ID: uuid.New(), OrderNo: 42}, Username: "alice", Password: "must-not-leak", Email: "alice@example.com", FName: "Alice", MName: "M", LName: "Example"}
 	want := UserResponse{ID: u.ID.String(), OrderNo: u.OrderNo, Username: u.Username, Email: u.Email, FName: u.FName, MName: u.MName, LName: u.LName}
 	got := NewUserResponse(u)
 	require.Equal(t, want, got)

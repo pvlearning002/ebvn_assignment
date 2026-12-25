@@ -163,7 +163,8 @@ func TestUserService_Login(t *testing.T) {
 
 		repo := new(userServiceRepoMock)
 		repo.On("Login", "alice", "secret").Return(&model.User{
-			OrderNo: 123, Username: "alice", FName: "Alice", LName: "Smith",
+			BaseDBColumns: model.BaseDBColumns{OrderNo: 123},
+			Username:      "alice", FName: "Alice", LName: "Smith",
 		}, nil).Once()
 
 		got, err := newTestUserService(repo, new(userServiceLoggerMock), config.ConfigError{}).Login("alice", "secret")
@@ -211,7 +212,7 @@ func TestUserService_GetUserById(t *testing.T) {
 		logger.AssertExpectations(t)
 	})
 	t.Run("success", func(t *testing.T) {
-		user := &model.User{ID: id, Username: "alice"}
+		user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: id}, Username: "alice"}
 		repo := new(userServiceRepoMock)
 		repo.On("GetUserByID", id).Return(user, nil).Once()
 		got, err := newTestUserService(repo, new(userServiceLoggerMock), config.ConfigError{}).GetUserById(id)

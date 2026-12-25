@@ -88,7 +88,7 @@ func TestNewUserRepositoryPostgres(t *testing.T) {
 
 func TestUserRepositoryPostgres_CreateUser(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	user := &model.User{ID: uuid.New(), Username: "alice", Password: "secret", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Password: "secret", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "users"`)).
 		WillReturnRows(sqlmock.NewRows([]string{"order_no"}).AddRow(1))
@@ -214,7 +214,7 @@ func TestUserRepositoryPostgres_LoginNotFound(t *testing.T) {
 
 func TestUserRepositoryPostgres_UpdateUser(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
-	user := &model.User{ID: uuid.New(), Username: "alice", Password: "secret", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Password: "secret", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -228,7 +228,7 @@ func TestUserRepositoryPostgres_UpdateUserDoesNotHashPassword(t *testing.T) {
 	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{hash: func(string) (string, error) {
 		return "", errors.New("hash should not be called")
 	}}
-	user := &model.User{ID: uuid.New(), Username: "alice", Password: "secret", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Password: "secret", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnResult(sqlmock.NewResult(0, 1))
 
@@ -281,7 +281,7 @@ func TestUserRepositoryPostgres_ChangePasswordNotFound(t *testing.T) {
 func TestUserRepositoryPostgres_UpdateUserDatabaseError(t *testing.T) {
 	repo, mock := newMockUserRepository(t)
 	wantErr := errors.New("update failed")
-	user := &model.User{ID: uuid.New(), Username: "alice", Email: "alice@example.com"}
+	user := &model.User{BaseDBColumns: model.BaseDBColumns{ID: uuid.New()}, Username: "alice", Email: "alice@example.com"}
 	expectUserUniquenessChecks(mock, user.Username, user.Email)
 	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnError(wantErr)
 

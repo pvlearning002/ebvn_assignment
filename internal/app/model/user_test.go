@@ -41,25 +41,50 @@ func TestUser_GetExecUserId(t *testing.T) {
 	assert.Equal(t, 42, user.GetExecUserId(42))
 }
 
+func TestBaseDBColumns_EnsureIDError(t *testing.T) {
+	wantErr := errors.New("uuid v7 failed")
+	prev := newUUIDV7
+	newUUIDV7 = func() (uuid.UUID, error) { return uuid.Nil, wantErr }
+	t.Cleanup(func() { newUUIDV7 = prev })
+
+	b := &BaseDBColumns{}
+	require.ErrorIs(t, b.EnsureID(), wantErr)
+	require.Equal(t, uuid.Nil, b.ID)
+}
+
 func TestUser_SetTraceInfoInserted(t *testing.T) {
-	user := &User{}
-	require.NoError(t, user.SetTraceInfoInserted(42))
-	require.False(t, user.IsDeleted)
-	require.Equal(t, int64(42), user.InsBy)
-	require.Equal(t, int64(42), user.UpdBy)
-	require.NotEmpty(t, user.InsAt)
-	require.Equal(t, user.InsAt, user.UpdAt)
-	_, err := time.Parse(time.RFC3339Nano, user.InsAt)
-	require.NoError(t, err)
+	t.Run("sets trace info and UUID v7 ID", func(t *testing.T) {
+		user := &User{}
+		require.NoError(t, user.SetTraceInfoInserted(42))
+		require.NotEqual(t, uuid.Nil, user.ID)
+		require.Equal(t, uuid.Version(7), user.ID.Version())
+		require.False(t, user.IsDeleted)
+		require.Equal(t, int64(42), user.InsBy)
+		require.Equal(t, int64(42), user.UpdBy)
+		require.False(t, user.InsAt.IsZero())
+		require.Equal(t, time.UTC, user.InsAt.Location())
+		require.Equal(t, user.InsAt, user.UpdAt)
+	})
+
+	t.Run("returns error when UUID v7 generation fails", func(t *testing.T) {
+		wantErr := errors.New("uuid v7 failed")
+		prev := newUUIDV7
+		newUUIDV7 = func() (uuid.UUID, error) { return uuid.Nil, wantErr }
+		t.Cleanup(func() { newUUIDV7 = prev })
+
+		user := &User{}
+		require.ErrorIs(t, user.SetTraceInfoInserted(42), wantErr)
+	})
 }
 
 func TestUser_SetTraceInfoUpdated(t *testing.T) {
-	user := &User{UpdAt: "old", UpdBy: 7}
+	oldTime := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	user := &User{BaseDBColumns: BaseDBColumns{UpdAt: oldTime, UpdBy: 7}}
 	require.NoError(t, user.SetTraceInfoUpdated(42))
-	require.NotEqual(t, "old", user.UpdAt)
+	require.NotEqual(t, oldTime, user.UpdAt)
+	require.True(t, user.UpdAt.After(oldTime))
+	require.Equal(t, time.UTC, user.UpdAt.Location())
 	require.Equal(t, int64(42), user.UpdBy)
-	_, err := time.Parse(time.RFC3339Nano, user.UpdAt)
-	require.NoError(t, err)
 }
 
 func TestUser_ValidateUnique(t *testing.T) {
@@ -102,6 +127,7 @@ func TestUser_BeforeCreate(t *testing.T) {
 
 		require.NoError(t, user.BeforeCreate(db))
 		assert.NotEqual(t, uuid.Nil, user.ID)
+		assert.Equal(t, uuid.Version(7), user.ID.Version())
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -110,10 +136,22 @@ func TestUser_BeforeCreate(t *testing.T) {
 		expectUniqueCount(mock, "username", "alice", 0)
 		expectUniqueCount(mock, "email", "alice@example.com", 0)
 		id := uuid.New()
-		user := &User{ID: id, Username: "alice", Email: "alice@example.com"}
+		user := &User{BaseDBColumns: BaseDBColumns{ID: id}, Username: "alice", Email: "alice@example.com"}
 
 		require.NoError(t, user.BeforeCreate(db))
 		assert.Equal(t, id, user.ID)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns error when UUID v7 generation fails", func(t *testing.T) {
+		wantErr := errors.New("uuid v7 failed")
+		prev := newUUIDV7
+		newUUIDV7 = func() (uuid.UUID, error) { return uuid.Nil, wantErr }
+		t.Cleanup(func() { newUUIDV7 = prev })
+
+		db, mock := newUserModelDB(t)
+		err := (&User{Username: "alice", Email: "alice@example.com"}).BeforeCreate(db)
+		require.ErrorIs(t, err, wantErr)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
