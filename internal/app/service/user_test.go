@@ -30,16 +30,23 @@ func (m *userServiceRepoMock) GetUserByID(id uuid.UUID) (*model.User, error) {
 	}
 	return a.Get(0).(*model.User), a.Error(1)
 }
+func (m *userServiceRepoMock) GetUserByOrderNo(orderNo int) (*model.User, error) {
+	a := m.Called(orderNo)
+	if a.Get(0) == nil {
+		return nil, a.Error(1)
+	}
+	return a.Get(0).(*model.User), a.Error(1)
+}
 func (m *userServiceRepoMock) UpdateUser(u *model.User, execUser ...int) error {
 	return m.Called(u, execUser).Error(0)
 }
 func (m *userServiceRepoMock) ChangePassword(id uuid.UUID, newPassword string, execUser ...int) error {
 	return m.Called(id, newPassword, execUser).Error(0)
 }
-func (m *userServiceRepoMock) DeleteUser(id uuid.UUID, execUser ...int) error {
+func (m *userServiceRepoMock) DeleteUserHard(id uuid.UUID, execUser ...int) error {
 	return m.Called(id, execUser).Error(0)
 }
-func (m *userServiceRepoMock) DeleteUserSoft(id uuid.UUID, execUser ...int) error {
+func (m *userServiceRepoMock) DeleteUser(id uuid.UUID, execUser ...int) error {
 	return m.Called(id, execUser).Error(0)
 }
 func (m *userServiceRepoMock) GetUserByUsername(username string) (*model.User, error) {

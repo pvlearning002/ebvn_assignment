@@ -51,7 +51,23 @@ func (self *UserRepositoryPostgresImpl) CreateUser(user *model.User, execUser ..
 
 func (self *UserRepositoryPostgresImpl) GetUserByID(id uuid.UUID) (*model.User, error) {
 	var user model.User
-	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
+	if err := self.db.Where("id = ? AND is_deleted = ?", id, false).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (self *UserRepositoryPostgresImpl) GetUserByOrderNo(orderNo int) (*model.User, error) {
+	var user model.User
+	if err := self.db.Where("order_no = ? AND is_deleted = ?", orderNo, false).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (self *UserRepositoryPostgresImpl) GetUserByUsername(username string) (*model.User, error) {
+	var user model.User
+	if err := self.db.Where("username = ? AND is_deleted = ?", username, false).First(&user).Error; err != nil {
 		return nil, err
 	}
 	return &user, nil
@@ -81,31 +97,23 @@ func (self *UserRepositoryPostgresImpl) DeleteUser(id uuid.UUID, execUser ...int
 	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
 		return err
 	}
-	user.SetTraceInfoUpdated(execUser...)
-	return self.db.Delete(&user).Error
-}
-
-func (self *UserRepositoryPostgresImpl) DeleteUserSoft(id uuid.UUID, execUser ...int) error {
-	var user model.User
-	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
-		return err
-	}
 	user.IsDeleted = true
 	user.SetTraceInfoUpdated(execUser...)
 	return self.db.Save(&user).Error
 }
 
-func (self *UserRepositoryPostgresImpl) GetUserByUsername(username string) (*model.User, error) {
+func (self *UserRepositoryPostgresImpl) DeleteUserHard(id uuid.UUID, execUser ...int) error {
 	var user model.User
-	if err := self.db.Where("username = ?", username).First(&user).Error; err != nil {
-		return nil, err
+	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
+		return err
 	}
-	return &user, nil
+	user.SetTraceInfoUpdated(execUser...)
+	return self.db.Delete(&user).Error
 }
 
 func (self *UserRepositoryPostgresImpl) Login(username, password string) (*model.User, error) {
 	var user model.User
-	if err := self.db.Where("username = ?", username).First(&user).Error; err != nil {
+	if err := self.db.Where("username = ? AND is_deleted = ?", username, false).First(&user).Error; err != nil {
 		return nil, err
 	}
 
