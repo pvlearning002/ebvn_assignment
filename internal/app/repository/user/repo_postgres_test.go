@@ -432,11 +432,47 @@ func TestUserRepositoryPostgres_InitAdminUserAlreadyExists(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 AND is_deleted = $2 ORDER BY "users"."id" LIMIT $3`)).
 		WithArgs("admin", false, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "admin", "admin@example.com"))
+	expectUserUniquenessChecks(mock, "admin", "admin@example.com")
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	got, err := repo.InitAdminUser()
 	require.NoError(t, err)
 	require.Equal(t, id, got.ID)
 	require.Equal(t, "admin", got.Username)
+	require.Equal(t, "hashed:admin-secret", got.Password)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_InitAdminUserAlreadyExistsHashError(t *testing.T) {
+	wantErr := errors.New("hash failed")
+	repo, mock := newMockUserRepository(t)
+	repo.(*UserRepositoryPostgresImpl).stringUtils = repositoryStringUtilsMock{hash: func(string) (string, error) {
+		return "", wantErr
+	}}
+	id := uuid.Must(uuid.NewV7())
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 AND is_deleted = $2 ORDER BY "users"."id" LIMIT $3`)).
+		WithArgs("admin", false, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "admin", "admin@example.com"))
+
+	got, err := repo.InitAdminUser()
+	require.Nil(t, got)
+	require.ErrorIs(t, err, wantErr)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserRepositoryPostgres_InitAdminUserAlreadyExistsUpdateError(t *testing.T) {
+	wantErr := errors.New("update failed")
+	repo, mock := newMockUserRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "users" WHERE username = $1 AND is_deleted = $2 ORDER BY "users"."id" LIMIT $3`)).
+		WithArgs("admin", false, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "email"}).AddRow(id, "admin", "admin@example.com"))
+	expectUserUniquenessChecks(mock, "admin", "admin@example.com")
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "users"`)).WillReturnError(wantErr)
+
+	got, err := repo.InitAdminUser()
+	require.Nil(t, got)
+	require.ErrorIs(t, err, wantErr)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

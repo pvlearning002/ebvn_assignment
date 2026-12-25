@@ -85,6 +85,18 @@ func (self *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	self.app.ServeHTTP(w, r)
 }
 
+func (self *engine) initData(userRepo repository_user.UserRepository) error {
+	// Init admin user
+	if userRepo == nil {
+		userRepo = repository_user.NewUserRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
+	}
+	if _, err := userRepo.InitAdminUser(); err != nil {
+		(*self.logger).WriteLogError(err.Error())
+		return err
+	}
+	return nil
+}
+
 // initRoutes initializes the routes for the API engine.
 func (self *engine) initRoutes() {
 	docs.SwaggerInfo.BasePath = self.cfg.BasePath
@@ -107,8 +119,9 @@ func (self *engine) initRoutes() {
 	userRepo := repository_user.NewUserRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
 	// Initialize user service
 	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
-	// init admin user
-	if _, err := userRepo.InitAdminUser(); err != nil {
+	// init data
+	err := self.initData(userRepo)
+	if err != nil {
 		(*self.logger).WriteLogError(err.Error())
 	}
 	// Initialize user handler

@@ -31,3 +31,15 @@ CREATE TABLE IF NOT EXISTS public.users (
 	CONSTRAINT uni_users_username UNIQUE (username),
 	CONSTRAINT users_pkey PRIMARY KEY (id)
 );
+
+INSERT INTO public.users (username, "password", email, first_name, middle_name, last_name)
+SELECT
+	'admin',
+	'$2a$10$yKk9a00EUlniSclrpPYQrugB6muc4wNWRXsQqgZn1aKrWLWLbr6yG',
+	'admin@example.com',
+	'John',
+	'Frank',
+	'Kenedy'
+WHERE NOT EXISTS (
+	SELECT 1 FROM public.users WHERE username = 'admin'
+);

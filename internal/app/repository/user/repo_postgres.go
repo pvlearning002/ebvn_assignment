@@ -146,6 +146,15 @@ func (self *UserRepositoryPostgresImpl) InitAdminUser() (*model.User, error) {
 			LName:    cfgPostgres.AdminLastname,
 		}
 		return self.CreateUser(adminUser)
+	} else {
+		password, err := self.hashPassword(&model.User{Password: cfgPostgres.AdminPassword})
+		if err != nil {
+			return nil, err
+		}
+		adminUser.Password = password
+		if err := self.UpdateUser(adminUser); err != nil {
+			return nil, err
+		}
+		return adminUser, nil
 	}
-	return adminUser, nil
 }
