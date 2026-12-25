@@ -92,7 +92,7 @@ func TestUser_ValidateUnique(t *testing.T) {
 		db, mock := newUserModelDB(t)
 		expectUniqueCount(mock, "username", "alice", 0)
 
-		err := (&User{}).ValidateUnique(db, "username", "alice")
+		err := (&BaseDBColumns{}).ValidateUnique(db, &User{}, "username", "alice")
 		require.NoError(t, err)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -101,7 +101,7 @@ func TestUser_ValidateUnique(t *testing.T) {
 		db, mock := newUserModelDB(t)
 		expectUniqueCount(mock, "email", "alice@example.com", 1)
 
-		err := (&User{}).ValidateUnique(db, "email", "alice@example.com")
+		err := (&BaseDBColumns{}).ValidateUnique(db, &User{}, "email", "alice@example.com")
 		require.EqualError(t, err, "email already exists")
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -112,7 +112,7 @@ func TestUser_ValidateUnique(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*) FROM "users" WHERE username = $1`)).
 			WithArgs("alice").WillReturnError(wantErr)
 
-		err := (&User{}).ValidateUnique(db, "username", "alice")
+		err := (&BaseDBColumns{}).ValidateUnique(db, &User{}, "username", "alice")
 		require.ErrorIs(t, err, wantErr)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})

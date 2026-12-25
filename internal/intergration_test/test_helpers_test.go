@@ -28,7 +28,9 @@ func (c *sqlitePostgresClient) GetConfigDB() *config.ConfigPostgres { return c.c
 func (c *sqlitePostgresClient) OpenDB() error                       { return nil }
 func (c *sqlitePostgresClient) CloseDB() error                      { return nil }
 func (c *sqlitePostgresClient) PingDB() error                       { return nil }
-func (c *sqlitePostgresClient) MigrateDBPostgres(string) error      { return nil }
+func (c *sqlitePostgresClient) MigrateDBPostgres(string, utils.MigrationCategory, int) error {
+	return nil
+}
 
 func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *config.Config, *config.ConfigPaths, *config.ConfigHealthCheck) {
 	t.Helper()

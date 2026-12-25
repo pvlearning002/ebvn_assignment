@@ -20,10 +20,14 @@ type postgresMigrationMock struct {
 	versionErr       error
 	forceErr         error
 	upErr            error
+	downErr          error
+	stepErr          error
 	sourceCloseErr   error
 	databaseCloseErr error
 	forceCalls       int
+	downCalls        int
 	closeCalls       int
+	stepCalls        []int
 }
 
 func (m *postgresMigrationMock) Version() (uint, bool, error) {
@@ -31,6 +35,11 @@ func (m *postgresMigrationMock) Version() (uint, bool, error) {
 }
 func (m *postgresMigrationMock) Force(int) error { m.forceCalls++; return m.forceErr }
 func (m *postgresMigrationMock) Up() error       { return m.upErr }
+func (m *postgresMigrationMock) Down() error     { m.downCalls++; return m.downErr }
+func (m *postgresMigrationMock) Steps(step int) error {
+	m.stepCalls = append(m.stepCalls, step)
+	return m.stepErr
+}
 func (m *postgresMigrationMock) Close() (error, error) {
 	m.closeCalls++
 	return m.sourceCloseErr, m.databaseCloseErr
@@ -109,7 +118,7 @@ func TestPostgresClientUtils_PingDBWithoutDatabase(t *testing.T) {
 
 func TestPostgresClientUtils_MigrateDBPostgresWithoutDatabase(t *testing.T) {
 	client := &postgresClientUtils{}
-	assert.EqualError(t, client.MigrateDBPostgres("file://migrations"), "database is not open")
+	assert.EqualError(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0), "database is not open")
 }
 
 func TestPostgresClientUtils_CloseDB(t *testing.T) {
@@ -142,7 +151,7 @@ func TestPostgresClientUtils_DBMethodsReturnErrorForInvalidDatabase(t *testing.T
 
 	assert.Error(t, client.CloseDB())
 	assert.Error(t, client.PingDB())
-	assert.Error(t, client.MigrateDBPostgres("file://migrations"))
+	assert.Error(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0))
 }
 
 func TestPostgresClientUtils_NewPostgresMigrator(t *testing.T) {
@@ -190,6 +199,36 @@ func TestPostgresClientUtils_NewPostgresMigratorSourceError(t *testing.T) {
 }
 
 func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
+	t.Run("down category runs down migrations", func(t *testing.T) {
+		db, _ := postgresTestDB(t)
+		migration := &postgresMigrationMock{}
+		client := &postgresClientUtils{db: db, openDB: func() (*gorm.DB, error) { return db, nil }}
+		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
+
+		require.NoError(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryDown, 99))
+		assert.Equal(t, 1, migration.downCalls)
+	})
+
+	t.Run("rejects unsupported category", func(t *testing.T) {
+		db, _ := postgresTestDB(t)
+		migration := &postgresMigrationMock{}
+		client := &postgresClientUtils{db: db}
+		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
+
+		require.EqualError(t, client.MigrateDBPostgres("file://migrations", MigrationCategory("invalid"), 0), `unsupported migration category: "invalid"`)
+		assert.Equal(t, 1, migration.closeCalls)
+	})
+
+	t.Run("step category passes the requested step", func(t *testing.T) {
+		db, _ := postgresTestDB(t)
+		migration := &postgresMigrationMock{}
+		client := &postgresClientUtils{db: db, openDB: func() (*gorm.DB, error) { return db, nil }}
+		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
+
+		require.NoError(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryStep, 2))
+		assert.Equal(t, []int{2}, migration.stepCalls)
+	})
+
 	t.Run("no change closes migration and reopens database", func(t *testing.T) {
 		db, _ := postgresTestDB(t)
 		migration := &postgresMigrationMock{upErr: migrate.ErrNoChange}
@@ -197,7 +236,7 @@ func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
 		client := &postgresClientUtils{db: db, openDB: func() (*gorm.DB, error) { return reopenedDB, nil }}
 		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
 
-		require.NoError(t, client.MigrateDBPostgres("file://migrations"))
+		require.NoError(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0))
 		assert.Equal(t, 1, migration.closeCalls)
 		assert.Same(t, reopenedDB, client.db)
 	})
@@ -209,7 +248,7 @@ func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
 		client := &postgresClientUtils{db: db, openDB: func() (*gorm.DB, error) { return db, nil }}
 		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
 
-		require.NoError(t, client.MigrateDBPostgres("file://migrations"))
+		require.NoError(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0))
 		assert.Equal(t, 1, migration.forceCalls)
 		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
@@ -221,7 +260,7 @@ func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
 		client := &postgresClientUtils{db: db, openDB: func() (*gorm.DB, error) { return db, nil }}
 		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
 
-		require.NoError(t, client.MigrateDBPostgres("file://migrations"))
+		require.NoError(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0))
 		assert.Zero(t, migration.forceCalls)
 		require.NoError(t, sqlMock.ExpectationsWereMet())
 	})
@@ -253,7 +292,7 @@ func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
 					}
 				}
 				client := &postgresClientUtils{db: db, newMigrator: func(string, string, *sql.DB) (postgresMigration, error) { return tc.migration, tc.factoryErr }}
-				err := client.MigrateDBPostgres("file://migrations")
+				err := client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0)
 				require.ErrorIs(t, err, tc.wantErr)
 				require.NoError(t, sqlMock.ExpectationsWereMet())
 			})
@@ -266,7 +305,7 @@ func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
 		migration := &postgresMigrationMock{sourceCloseErr: closeErr}
 		client := &postgresClientUtils{db: db}
 		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
-		require.ErrorIs(t, client.MigrateDBPostgres("file://migrations"), closeErr)
+		require.ErrorIs(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0), closeErr)
 		assert.Nil(t, client.db)
 
 		db, _ = postgresTestDB(t)
@@ -274,7 +313,7 @@ func TestPostgresClientUtils_MigrateDBPostgres(t *testing.T) {
 		migration = &postgresMigrationMock{}
 		client = &postgresClientUtils{db: db, openDB: func() (*gorm.DB, error) { return nil, openErr }}
 		client.newMigrator = func(string, string, *sql.DB) (postgresMigration, error) { return migration, nil }
-		require.ErrorIs(t, client.MigrateDBPostgres("file://migrations"), openErr)
+		require.ErrorIs(t, client.MigrateDBPostgres("file://migrations", MigrationCategoryUp, 0), openErr)
 		assert.Nil(t, client.db)
 	})
 }

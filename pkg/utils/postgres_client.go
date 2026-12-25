@@ -20,8 +20,16 @@ type PostgresClientUtils interface {
 	OpenDB() error
 	CloseDB() error
 	PingDB() error
-	MigrateDBPostgres(migrationPath string) error
+	MigrateDBPostgres(migrationPath string, category MigrationCategory, step int) error
 }
+
+type MigrationCategory string
+
+const (
+	MigrationCategoryUp   MigrationCategory = "Up"
+	MigrationCategoryDown MigrationCategory = "Down"
+	MigrationCategoryStep MigrationCategory = "Step"
+)
 
 type postgresClientUtils struct {
 	cfg         *config.Config
@@ -36,6 +44,8 @@ type postgresMigration interface {
 	Version() (uint, bool, error)
 	Force(int) error
 	Up() error
+	Down() error
+	Steps(int) error
 	Close() (error, error)
 }
 
@@ -105,7 +115,7 @@ func (self *postgresClientUtils) PingDB() error {
 	return sqlDB.Ping()
 }
 
-func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string) error {
+func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string, category MigrationCategory, step int) error {
 	if self.db == nil {
 		return fmt.Errorf("database is not open")
 	}
@@ -128,8 +138,11 @@ func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string) error {
 	// PostgreSQL rolls back a failed CREATE TABLE statement. If the first
 	// migration was marked dirty before creating users, reset that version so
 	// the corrected migration can be retried safely.
+	if category != MigrationCategoryUp && category != MigrationCategoryDown && category != MigrationCategoryStep {
+		return fmt.Errorf("unsupported migration category: %q", category)
+	}
 	version, dirty, err := migrateInstance.Version()
-	if err == nil && dirty && version == 1 {
+	if category == MigrationCategoryUp && err == nil && dirty && version == 1 {
 		var usersTable *string
 		if err := sqlDB.QueryRow("SELECT to_regclass('users')::text").Scan(&usersTable); err != nil {
 			return err
@@ -141,7 +154,16 @@ func (self *postgresClientUtils) MigrateDBPostgres(migrationPath string) error {
 		}
 	}
 
-	err = migrateInstance.Up()
+	switch category {
+	case MigrationCategoryUp:
+		step = 0
+		err = migrateInstance.Up()
+	case MigrationCategoryDown:
+		step = 0
+		err = migrateInstance.Down()
+	case MigrationCategoryStep:
+		err = migrateInstance.Steps(step)
+	}
 	if err == migrate.ErrNoChange {
 		err = nil
 	}

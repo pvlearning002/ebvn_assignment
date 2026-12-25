@@ -1,8 +1,6 @@
 package model
 
 import (
-	"errors"
-
 	gorm "gorm.io/gorm"
 )
 
@@ -16,28 +14,15 @@ type User struct {
 	LName    string `json:"last_name" gorm:"column:last_name"`
 }
 
-func (self *User) ValidateUnique(tx *gorm.DB, field string, value string) error {
-	var count int64
-	if err := tx.Model(&User{}).
-		Where(field+" = ?", value).
-		Count(&count).Error; err != nil {
-		return err
-	}
-	if count > 0 {
-		return errors.New(field + " already exists")
-	}
-	return nil
-}
-
 func (self *User) BeforeCreate(tx *gorm.DB) error {
 	if err := self.EnsureID(); err != nil {
 		return err
 	}
-	err := self.ValidateUnique(tx, "username", self.Username)
+	err := self.BaseDBColumns.ValidateUnique(tx, &User{}, "username", self.Username)
 	if err != nil {
 		return err
 	}
-	err = self.ValidateUnique(tx, "email", self.Email)
+	err = self.BaseDBColumns.ValidateUnique(tx, &User{}, "email", self.Email)
 	if err != nil {
 		return err
 	}
@@ -45,11 +30,11 @@ func (self *User) BeforeCreate(tx *gorm.DB) error {
 }
 
 func (self *User) BeforeUpdate(tx *gorm.DB) error {
-	err := self.ValidateUnique(tx, "username", self.Username)
+	err := self.BaseDBColumns.ValidateUnique(tx, &User{}, "username", self.Username)
 	if err != nil {
 		return err
 	}
-	err = self.ValidateUnique(tx, "email", self.Email)
+	err = self.BaseDBColumns.ValidateUnique(tx, &User{}, "email", self.Email)
 	if err != nil {
 		return err
 	}

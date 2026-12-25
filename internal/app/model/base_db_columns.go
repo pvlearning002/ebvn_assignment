@@ -1,12 +1,27 @@
 package model
 
 import (
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 var newUUIDV7 = uuid.NewV7
+
+func (self *BaseDBColumns) ValidateUnique(tx *gorm.DB, model interface{}, field string, value string) error {
+	var count int64
+	if err := tx.Model(model).
+		Where(field+" = ?", value).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return errors.New(field + " already exists")
+	}
+	return nil
+}
 
 type BaseDBColumns struct {
 	ID        uuid.UUID `json:"id" gorm:"type:uuid; primaryKey; column:id; not null"`

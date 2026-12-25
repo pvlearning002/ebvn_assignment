@@ -33,7 +33,9 @@ func (m repositoryPostgresClientMock) GetConfigDB() *config.ConfigPostgres { ret
 func (repositoryPostgresClientMock) OpenDB() error                         { return nil }
 func (repositoryPostgresClientMock) CloseDB() error                        { return nil }
 func (repositoryPostgresClientMock) PingDB() error                         { return nil }
-func (repositoryPostgresClientMock) MigrateDBPostgres(string) error        { return nil }
+func (repositoryPostgresClientMock) MigrateDBPostgres(string, utils.MigrationCategory, int) error {
+	return nil
+}
 
 func (m repositoryStringUtilsMock) GenerateRandomString(int) (string, error) { return "", nil }
 func (m repositoryStringUtilsMock) HashString(value string) (string, error) {
