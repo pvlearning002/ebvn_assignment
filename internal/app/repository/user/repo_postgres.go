@@ -107,7 +107,6 @@ func (self *UserRepositoryPostgresImpl) DeleteUserHard(id uuid.UUID, execUser ..
 	if err := self.db.Where("id = ?", id).First(&user).Error; err != nil {
 		return err
 	}
-	user.SetTraceInfoUpdated(execUser...)
 	return self.db.Delete(&user).Error
 }
 

@@ -20,6 +20,11 @@ import (
 
 type shortenHandlerServiceMock struct{ mock.Mock }
 
+func (m *shortenHandlerServiceMock) GenerateKey(ctx context.Context) (string, error) {
+	args := m.Called(ctx)
+	return args.String(0), args.Error(1)
+}
+
 func (m *shortenHandlerServiceMock) CreateShortenLink(ctx context.Context, url string) (*model.ShortenLinkOutput, error) {
 	args := m.Called(ctx, url)
 	if args.Get(0) == nil {
@@ -115,6 +120,13 @@ func TestShortenURLHandler_CreateShortenLink(t *testing.T) {
 			wantLogMessage: "invalid request",
 		},
 		{
+			name:           "invalid input fields",
+			body:           `{"expiration_time":100,"url":"not-a-url"}`,
+			wantStatus:     http.StatusBadRequest,
+			wantBody:       `{"error_title":"Error","message":"Invalid input","details":["ExpirationTime is invalid (gte)","Url is invalid (url)"]}`,
+			wantLogMessage: "invalid request",
+		},
+		{
 			name:           "service error",
 			body:           `{"expiration_time":500,"url":"https://example.com"}`,
 			serviceError:   errors.New("store failed"),
@@ -133,7 +145,7 @@ func TestShortenURLHandler_CreateShortenLink(t *testing.T) {
 			}
 			if tc.wantLogMessage == "store failed" {
 				logger.On("WriteLogError", tc.wantLogMessage, mock.Anything).Return().Once()
-			} else if tc.name == "invalid JSON" {
+			} else if tc.wantLogMessage == "invalid request" {
 				// Gin's JSON bind error text varies by version; assert the logger call without matching its message.
 				logger.On("WriteLogError", mock.Anything, mock.Anything).Return().Once()
 			}

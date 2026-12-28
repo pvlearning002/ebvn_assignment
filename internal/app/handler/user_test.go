@@ -68,7 +68,14 @@ var _ service.User = (*userHandlerServiceMock)(nil)
 var _ utils.LoggerUtils = (*userHandlerLoggerMock)(nil)
 
 func TestNewUserHandler(t *testing.T) {
-	got := NewUserHandler(new(userHandlerServiceMock), new(userHandlerLoggerMock), utils.NewResponseUtils(config.ConfigError{}), config.Config{})
+	cfgErr := config.ConfigError{}
+	got := NewUserHandler(
+		new(userHandlerServiceMock),
+		new(userHandlerLoggerMock),
+		utils.NewRequestUtils(config.Config{}, cfgErr),
+		utils.NewResponseUtils(cfgErr),
+		config.Config{},
+	)
 	require.NotNil(t, got)
 	require.IsType(t, &userHandler{}, got)
 }
@@ -114,7 +121,7 @@ func TestUserHandler_RegisterUser(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(rec)
 			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/users/register", strings.NewReader(tc.body))
 			ctx.Request.Header.Set("Content-Type", "application/json")
-			NewUserHandler(s, l, utils.NewResponseUtils(cfg), config.Config{}).RegisterUser(ctx)
+			NewUserHandler(s, l, utils.NewRequestUtils(config.Config{}, cfg), utils.NewResponseUtils(cfg), config.Config{}).RegisterUser(ctx)
 			require.Equal(t, tc.status, rec.Code)
 			require.JSONEq(t, tc.bodyWant, rec.Body.String())
 			s.AssertExpectations(t)
@@ -172,7 +179,7 @@ func TestUserHandler_LoginUser(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(rec)
 			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/users/login", strings.NewReader(tc.body))
 			ctx.Request.Header.Set("Content-Type", "application/json")
-			NewUserHandler(s, logger, utils.NewResponseUtils(cfg), config.Config{}).LoginUser(ctx)
+			NewUserHandler(s, logger, utils.NewRequestUtils(config.Config{}, cfg), utils.NewResponseUtils(cfg), config.Config{}).LoginUser(ctx)
 			require.Equal(t, tc.status, rec.Code)
 			require.JSONEq(t, tc.bodyWant, rec.Body.String())
 			s.AssertExpectations(t)
@@ -261,6 +268,8 @@ func TestUserHandler_GetSelfInfo(t *testing.T) {
 			s, l := new(userHandlerServiceMock), new(userHandlerLoggerMock)
 			if tc.setup != nil {
 				tc.setup(s, l)
+			} else if tc.status == http.StatusUnauthorized {
+				l.On("WriteLogError", mock.Anything, mock.Anything).Return().Once()
 			}
 			rec := httptest.NewRecorder()
 			ctx, _ := gin.CreateTestContext(rec)
@@ -268,7 +277,7 @@ func TestUserHandler_GetSelfInfo(t *testing.T) {
 			if tc.setClaim {
 				ctx.Set(cfg.ClaimsKey, tc.claims)
 			}
-			h := NewUserHandler(s, l, utils.NewResponseUtils(cfgErr), cfg).(*userHandler)
+			h := NewUserHandler(s, l, utils.NewRequestUtils(cfg, cfgErr), utils.NewResponseUtils(cfgErr), cfg).(*userHandler)
 			h.GetSelfInfo(ctx)
 			require.Equal(t, tc.status, rec.Code)
 			if tc.bodyWant != "" {

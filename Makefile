@@ -12,7 +12,7 @@ swag:
 	swag init -g ./command/api/main.go -o ./docs
 
 test:
-	go test ./... -coverprofile=coverage.tmp -covermode=atomic -coverpkg=./... -p 1
+	go test ./... -coverprofile=coverage.tmp -covermode=atomic -p 1
 	go run ./scripts/coverage $(COVERAGE_THRESHOLD) coverage.tmp coverage.out coverage.html "$(COVERAGE_EXCLUDE)"
 
 docker-build:

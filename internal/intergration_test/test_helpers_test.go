@@ -65,6 +65,7 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 
 	logger := utils.NewLoggerUtils()
 	response := utils.NewResponseUtils(*cfgError)
+	request := utils.NewRequestUtils(*cfg, *cfgError)
 	stringUtils := utils.NewStringUtils(*cfg, *cfgError, logger)
 	redisUtils := utils.NewRedisClientUtils(*cfg, cfgRedis, *cfgError)
 	jwtGenerator, err := utils.NewJwtGeneratorUtils(cfg.PrivateKeyPath)
@@ -84,6 +85,7 @@ func setupIntegrationAPI(t *testing.T) (*miniredis.Miniredis, api.Engine, *confi
 		cfgParameter,
 		&stringUtils,
 		&redisUtils,
+		&request,
 		&response,
 		&logger,
 		&jwtGenerator,

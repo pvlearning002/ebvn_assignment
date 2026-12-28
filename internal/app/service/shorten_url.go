@@ -15,6 +15,7 @@ import (
 
 // ShortenURL defines the interface for shortening URLs.
 type ShortenURL interface {
+	GenerateKey(ctx context.Context) (string, error)
 	CreateShortenLink(ctx context.Context, url string) (*model.ShortenLinkOutput, error)
 	GetUrlByCode(ctx context.Context, keyCode string) (string, error)
 }
@@ -37,7 +38,7 @@ func NewShortenURLService(urlStorage repository.URLStorage, cfg config.Config, l
 	}
 }
 
-func (self *shortenURLService) generateKey(ctx context.Context) (string, error) {
+func (self *shortenURLService) GenerateKey(ctx context.Context) (string, error) {
 	key, err := self.stringUtils.GenerateRandomString(self.cfg.KeycodeLengthDefault)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
@@ -58,7 +59,7 @@ func (self *shortenURLService) generateKey(ctx context.Context) (string, error) 
 
 // ShortenURL shortens the provided original URL and returns the shortened URL.
 func (self *shortenURLService) CreateShortenLink(ctx context.Context, url string) (*model.ShortenLinkOutput, error) {
-	key, err := self.generateKey(ctx)
+	key, err := self.GenerateKey(ctx)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		return &model.ShortenLinkOutput{KeyCode: self.cfg.StringEmpty, Message: err.Error()}, err

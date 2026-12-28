@@ -1,4 +1,40 @@
 definitions:
+  model.Bookmark:
+    properties:
+      code:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      inserted_at:
+        type: string
+      inserted_by:
+        type: integer
+      is_deleted:
+        type: boolean
+      order_no:
+        type: integer
+      updated_at:
+        type: string
+      updated_by:
+        type: integer
+      url:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  model.BookmarkInput:
+    properties:
+      description:
+        maxLength: 2560
+        type: string
+      url:
+        type: string
+    required:
+    - description
+    - url
+    type: object
   model.ShortenLinkInput:
     properties:
       expiration_time:
@@ -103,6 +139,42 @@ paths:
       summary: Generate Health Check
       tags:
       - Health
+  /v1/bookmarks:
+    post:
+      consumes:
+      - application/json
+      description: CreateBookmark handles the HTTP request for creating a bookmark.
+      parameters:
+      - description: Input required
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/model.BookmarkInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.Bookmark'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Bookmark
+      tags:
+      - bookmark
   /v1/links/redirect/{code}:
     get:
       description: RedirectToOriginalURL handles the HTTP request for redirecting

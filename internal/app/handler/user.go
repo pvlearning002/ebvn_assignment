@@ -4,8 +4,6 @@ import (
 	"net/http"
 
 	gin "github.com/gin-gonic/gin"
-	jwt "github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
 	model "github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/service"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -21,13 +19,14 @@ type User interface {
 type userHandler struct {
 	userService service.User
 	cfg         config.Config
+	request     utils.RequestUtils
 	response    utils.ResponseUtils
 	logger      utils.LoggerUtils
 }
 
 func NewUserHandler(userService service.User,
-	logger utils.LoggerUtils, response utils.ResponseUtils, cfg config.Config) User {
-	return &userHandler{userService: userService, logger: logger, response: response, cfg: cfg}
+	logger utils.LoggerUtils, request utils.RequestUtils, response utils.ResponseUtils, cfg config.Config) User {
+	return &userHandler{userService: userService, logger: logger, request: request, response: response, cfg: cfg}
 }
 
 // RegisterUser handles the HTTP request for creating a new user.
@@ -107,32 +106,12 @@ func (self *userHandler) LoginUser(c *gin.Context) {
 // @Failure 500 {object} map[string]string "Internal Server Error"
 // @Router /v1/users/selfinfo [get]
 func (self *userHandler) GetSelfInfo(c *gin.Context) {
-	tokenClaims, exists := c.Get(self.cfg.ClaimsKey)
-	if !exists {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorAuthHeaderMissing())
+	userId, err := self.request.GetIdFromRequest(c)
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
 		return
 	}
-	claims, valid := tokenClaims.(jwt.MapClaims)
-	if !valid {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
-		return
-	}
-	var userID uuid.UUID
-	switch claim := claims[self.cfg.UserIDKey].(type) {
-	case uuid.UUID:
-		userID = claim
-	case string:
-		parsedID, err := uuid.Parse(claim)
-		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
-			return
-		}
-		userID = parsedID
-	default:
-		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
-		return
-	}
-	user, err := self.userService.GetUserById(userID)
+	user, err := self.userService.GetUserById(userId)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		response := self.response.GetErrorJWTInvalid()
@@ -140,10 +119,10 @@ func (self *userHandler) GetSelfInfo(c *gin.Context) {
 		return
 	}
 	if user == nil {
-		self.logger.WriteLogError("User not found for ID: " + userID.String())
+		self.logger.WriteLogError("User not found for ID: " + userId.String())
 		c.AbortWithStatusJSON(http.StatusNotFound, self.response.GetErrorUserNotFound())
 		return
 	}
-	c.Set(self.cfg.UserIDKey, userID)
+	c.Set(self.cfg.UserIDKey, userId)
 	c.JSON(http.StatusOK, user)
 }

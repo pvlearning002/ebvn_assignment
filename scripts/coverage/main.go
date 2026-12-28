@@ -41,7 +41,7 @@ func main() {
 	}
 	fatalIf(scanner.Err())
 	fatalIf(output.Close())
-	coverageOutput, err := exec.Command("go", "tool", "cover", "-func", os.Args[3]).CombinedOutput()
+	coverageOutput, err := exec.Command("go", "tool", "cover", "-func="+os.Args[3]).CombinedOutput()
 	fatalIf(err)
 	var coverage float64
 	foundTotal := false
@@ -59,7 +59,7 @@ func main() {
 		fatalIf(fmt.Errorf("go tool cover did not report a total"))
 	}
 
-	cmd := exec.Command("go", "tool", "cover", "-html="+os.Args[3], "-o", os.Args[4])
+	cmd := exec.Command("go", "tool", "cover", "-html="+os.Args[3], "-o="+os.Args[4])
 	if result, err := cmd.CombinedOutput(); err != nil {
 		fmt.Fprint(os.Stderr, string(result))
 		fatalIf(err)

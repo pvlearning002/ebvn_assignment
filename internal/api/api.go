@@ -10,6 +10,7 @@ import (
 	"github.com/pvlearning002/ebvn_assignment/internal/api/middleware"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/handler"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/repository"
+	repository_bookmark "github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark"
 	repository_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
 	service "github.com/pvlearning002/ebvn_assignment/internal/app/service"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -33,6 +34,7 @@ type engine struct {
 	cfgParameter   *config.ConfigParameter
 	stringUtils    *utils.StringUtils
 	redisUtils     *utils.RedisClientUtils
+	request        *utils.RequestUtils
 	response       *utils.ResponseUtils
 	logger         *utils.LoggerUtils
 	jwtGenerator   *utils.JwtGeneratorUtils
@@ -48,6 +50,7 @@ func NewEngine(cfg *config.Config,
 	cfgParameter *config.ConfigParameter,
 	stringUtils *utils.StringUtils,
 	redisUtils *utils.RedisClientUtils,
+	request *utils.RequestUtils,
 	response *utils.ResponseUtils,
 	logger *utils.LoggerUtils,
 	jwtGenerator *utils.JwtGeneratorUtils,
@@ -64,6 +67,7 @@ func NewEngine(cfg *config.Config,
 		cfgParameter:   cfgParameter,
 		stringUtils:    stringUtils,
 		redisUtils:     redisUtils,
+		request:        request,
 		response:       response,
 		logger:         logger,
 		jwtGenerator:   jwtGenerator,
@@ -119,17 +123,25 @@ func (self *engine) initRoutes() {
 	userRepo := repository_user.NewUserRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
 	// Initialize user service
 	userService := service.NewUserService(userRepo, *self.stringUtils, *self.cfg, *self.logger, *self.jwtGenerator, *self.cfgError)
+
+	bookmarkRepo := repository_bookmark.NewBookmarkRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
+
+	bookmarkService := service.NewBookmarkService(bookmarkRepo, userRepo, shortenURLService, *self.logger)
+
+	bookmarkHandler := handler.NewBookmarkHandler(bookmarkService, *self.logger, *self.request, *self.response, *self.cfg)
+
 	// init data
 	err := self.initData(userRepo)
 	if err != nil {
 		(*self.logger).WriteLogError(err.Error())
 	}
 	// Initialize user handler
-	userHandler := handler.NewUserHandler(userService, *self.logger, *self.response, *self.cfg)
+	userHandler := handler.NewUserHandler(userService, *self.logger, *self.request, *self.response, *self.cfg)
+	// Keep Swagger accessible without an Authorization header.
+	self.app.GET(self.cfgPaths.PathSwagger, ginSwagger.WrapHandler(swaggerFiles.Handler))
+
 	jwtMiddleWare := middleware.NewJwtAuth(*self.jwtValidator, *self.response, *self.cfg)
 
-	// Register Swagger route
-	self.app.GET(self.cfgPaths.PathSwagger, ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// Register gen pass route
 	self.app.GET(self.cfgPaths.PathGetGenPass, genPassHandler.GeneratePassword)
 	// Register health check route
@@ -142,7 +154,9 @@ func (self *engine) initRoutes() {
 	self.app.POST(self.cfgPaths.PathPostUserRegister, userHandler.RegisterUser)
 	// Register user login route
 	self.app.POST(self.cfgPaths.PathPostUserLogin, userHandler.LoginUser)
-	self.app.Use(jwtMiddleWare.JWTAuthMiddleware())
 	// Register authenticated self-info route
-	self.app.GET(self.cfgPaths.PathGetSelfInfo, userHandler.GetSelfInfo)
+	self.app.GET(self.cfgPaths.PathGetSelfInfo, jwtMiddleWare.JWTAuthMiddleware(), userHandler.GetSelfInfo)
+
+	self.app.POST(self.cfgPaths.PathPostBookmarkCreate, jwtMiddleWare.JWTAuthMiddleware(), bookmarkHandler.CreateBookmark)
+
 }

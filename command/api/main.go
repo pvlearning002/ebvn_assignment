@@ -32,6 +32,7 @@ func main() {
 	logger := utils.NewLoggerUtils()
 	stringUtils := utils.NewStringUtils(*cfg, *cfgError, logger)
 	redisUtils := utils.NewRedisClientUtils(*cfg, *cfgRedis, *cfgError)
+	request := utils.NewRequestUtils(*cfg, *cfgError)
 	response := utils.NewResponseUtils(*cfgError)
 	jwtGenerator, _ := utils.NewJwtGeneratorUtilsDefault()
 	jwtValidator, _ := utils.NewJwtValidatorUtils(cfg.PublicKeyPath)
@@ -51,7 +52,7 @@ func main() {
 		panic(fmt.Errorf("run postgres migrations from %q: %w", cfg.MigrationPath, err))
 	}
 
-	engine, err := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &response, &logger, &jwtGenerator, &jwtValidator, &postgresDB)
+	engine, err := api.NewEngine(cfg, cfgStatus, cfgError, cfgPaths, cfgHealthCheck, cfgParameter, &stringUtils, &redisUtils, &request, &response, &logger, &jwtGenerator, &jwtValidator, &postgresDB)
 	if err != nil {
 		panic(fmt.Errorf("Initialize API failed: %w", err))
 	}
