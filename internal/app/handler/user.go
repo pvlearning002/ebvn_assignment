@@ -106,7 +106,7 @@ func (self *userHandler) LoginUser(c *gin.Context) {
 // @Failure 500 {object} map[string]string "Internal Server Error"
 // @Router /v1/users/selfinfo [get]
 func (self *userHandler) GetSelfInfo(c *gin.Context) {
-	userId, err := self.request.GetIdFromRequest(c)
+	userId, err := self.request.GetUserIdFromRequest(c)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		return

@@ -126,7 +126,7 @@ func (self *engine) initRoutes() {
 
 	bookmarkRepo := repository_bookmark.NewBookmarkRepositoryPostgres(*self.postgresDB, self.logger, *self.stringUtils, self.cfgError)
 
-	bookmarkService := service.NewBookmarkService(bookmarkRepo, userRepo, shortenURLService, *self.logger)
+	bookmarkService := service.NewBookmarkService(bookmarkRepo, userRepo, shortenURLService, *self.request, *self.logger)
 
 	bookmarkHandler := handler.NewBookmarkHandler(bookmarkService, *self.logger, *self.request, *self.response, *self.cfg)
 

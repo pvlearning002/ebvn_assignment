@@ -86,8 +86,51 @@ func TestRequestUtils_GetIdFromRequest(t *testing.T) {
 			if tc.setClaims {
 				ctx.Set(cfg.ClaimsKey, tc.claims)
 			}
-			got, err := request.GetIdFromRequest(ctx)
+			got, err := request.GetUserIdFromRequest(ctx)
 			require.Equal(t, tc.wantID, got)
+			if tc.wantError != "" {
+				require.ErrorContains(t, err, tc.wantError)
+				require.Equal(t, http.StatusUnauthorized, recorder.Code)
+				require.True(t, ctx.IsAborted())
+				require.JSONEq(t, tc.wantBody, recorder.Body.String())
+			} else {
+				require.NoError(t, err)
+				require.False(t, ctx.IsAborted())
+			}
+		})
+	}
+}
+
+func TestRequestUtils_GetUserOrderFromRequest(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := config.Config{ClaimsKey: "claims", UserOrderKey: "order"}
+	cfgErr := config.ConfigError{ErrorTitle: "Error", ErrorAuthHeaderMissing: "missing claims", ErrorJWTInvalid: "invalid token"}
+	request := NewRequestUtils(cfg, cfgErr)
+	tests := []struct {
+		name      string
+		claims    any
+		setClaims bool
+		wantOrder int
+		wantError string
+		wantBody  string
+	}{
+		{name: "missing claims", wantError: "authentication claims are missing", wantBody: `{"error_title":"Error","message":"missing claims"}`},
+		{name: "wrong claims type", setClaims: true, claims: "invalid", wantError: "invalid JWT claims", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "missing order", setClaims: true, claims: jwt.MapClaims{}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "wrong order type", setClaims: true, claims: jwt.MapClaims{"order": float64(7)}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "invalid string order", setClaims: true, claims: jwt.MapClaims{"order": "bad"}, wantError: "invalid syntax", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "integer order", setClaims: true, claims: jwt.MapClaims{"order": 7}, wantOrder: 7},
+		{name: "string order", setClaims: true, claims: jwt.MapClaims{"order": "42"}, wantOrder: 42},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			if tc.setClaims {
+				ctx.Set(cfg.ClaimsKey, tc.claims)
+			}
+			got, err := request.GetUserOrderFromRequest(ctx)
+			require.Equal(t, tc.wantOrder, got)
 			if tc.wantError != "" {
 				require.ErrorContains(t, err, tc.wantError)
 				require.Equal(t, http.StatusUnauthorized, recorder.Code)

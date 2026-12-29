@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/service"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -20,8 +19,8 @@ import (
 
 type bookmarkHandlerServiceMock struct{ mock.Mock }
 
-func (m *bookmarkHandlerServiceMock) CreateBookmark(ctx context.Context, input *model.BookmarkInput, userID uuid.UUID, execUser ...int) (*model.Bookmark, error) {
-	a := m.Called(ctx, input, userID, execUser)
+func (m *bookmarkHandlerServiceMock) CreateBookmark(ctx context.Context, input *model.BookmarkInput, execUser ...int) (*model.Bookmark, error) {
+	a := m.Called(ctx, input, execUser)
 	if a.Get(0) == nil {
 		return nil, a.Error(1)
 	}
@@ -30,13 +29,8 @@ func (m *bookmarkHandlerServiceMock) CreateBookmark(ctx context.Context, input *
 
 type bookmarkHandlerRequestMock struct {
 	utils.RequestUtils
-	input  any
-	userID uuid.UUID
-	err    error
-}
-
-func (m *bookmarkHandlerRequestMock) BindInputFromRequestWithAuth(_ *gin.Context, _ utils.BindType) (any, uuid.UUID, error) {
-	return m.input, m.userID, m.err
+	input any
+	err   error
 }
 
 func (m *bookmarkHandlerRequestMock) BindBody(_ *gin.Context, target any) error {
@@ -49,10 +43,6 @@ func (m *bookmarkHandlerRequestMock) BindBody(_ *gin.Context, target any) error 
 	}
 	*bookmarkInput = *(m.input.(*model.BookmarkInput))
 	return nil
-}
-
-func (m *bookmarkHandlerRequestMock) GetIdFromRequest(_ *gin.Context) (uuid.UUID, error) {
-	return m.userID, m.err
 }
 
 type bookmarkHandlerLoggerMock struct{ mock.Mock }
@@ -102,7 +92,6 @@ func TestNewBookmarkHandler(t *testing.T) {
 
 func TestBookmarkHandler_CreateBookmark(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	userID := uuid.New()
 	input := &model.BookmarkInput{Description: "Example", Url: "https://example.com"}
 
 	t.Run("binding error returns without calling service", func(t *testing.T) {
@@ -119,32 +108,15 @@ func TestBookmarkHandler_CreateBookmark(t *testing.T) {
 
 		require.Equal(t, http.StatusBadRequest, recorder.Code)
 		require.JSONEq(t, `{"error_title":"Error","message":"Invalid input"}`, recorder.Body.String())
-		serviceMock.AssertNotCalled(t, "CreateBookmark", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+		serviceMock.AssertNotCalled(t, "CreateBookmark", mock.Anything, mock.Anything, mock.Anything)
 		logger.AssertExpectations(t)
 	})
 
-	t.Run("missing claims returns unauthorized without calling service", func(t *testing.T) {
+	t.Run("passes input to service and returns created bookmark", func(t *testing.T) {
 		serviceMock := new(bookmarkHandlerServiceMock)
-		cfg := config.Config{ClaimsKey: "claims", UserIDKey: "sub"}
-		cfgErr := config.ConfigError{ErrorTitle: "Error", ErrorAuthHeaderMissing: "Authorization header is missing"}
-		recorder := httptest.NewRecorder()
-		ctx, _ := gin.CreateTestContext(recorder)
-		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/bookmarks", strings.NewReader(`{"description":"Example","url":"https://example.com"}`))
-
-		handler := NewBookmarkHandler(serviceMock, new(bookmarkHandlerLoggerMock), utils.NewRequestUtils(cfg, cfgErr), utils.NewResponseUtils(cfgErr), cfg)
-		handler.CreateBookmark(ctx)
-
-		require.Equal(t, http.StatusUnauthorized, recorder.Code)
-		require.JSONEq(t, `{"error_title":"Error","message":"Authorization header is missing"}`, recorder.Body.String())
-		require.True(t, ctx.IsAborted())
-		serviceMock.AssertNotCalled(t, "CreateBookmark", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-	})
-
-	t.Run("passes input and authenticated user to service", func(t *testing.T) {
-		serviceMock := new(bookmarkHandlerServiceMock)
-		request := &bookmarkHandlerRequestMock{input: input, userID: userID}
+		request := &bookmarkHandlerRequestMock{input: input}
 		created := &model.Bookmark{Description: input.Description, Url: input.Url, UserId: 7}
-		serviceMock.On("CreateBookmark", mock.Anything, input, userID, []int(nil)).Return(created, nil).Once()
+		serviceMock.On("CreateBookmark", mock.Anything, input, []int(nil)).Return(created, nil).Once()
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)
 		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/bookmarks", strings.NewReader(`{"description":"Example","url":"https://example.com"}`))
@@ -152,14 +124,14 @@ func TestBookmarkHandler_CreateBookmark(t *testing.T) {
 		newBookmarkHandlerForTest(serviceMock, request, new(bookmarkHandlerLoggerMock)).CreateBookmark(ctx)
 
 		require.Equal(t, http.StatusOK, recorder.Code)
-		require.JSONEq(t, `{"id":"00000000-0000-0000-0000-000000000000","order_no":0,"is_deleted":false,"inserted_at":"0001-01-01T00:00:00Z","inserted_by":0,"updated_at":"0001-01-01T00:00:00Z","updated_by":0,"description":"Example","url":"https://example.com","code":"","user_id":7}`, recorder.Body.String())
+		require.JSONEq(t, `{"message":"Bookmark added successfully","data":{"id":"00000000-0000-0000-0000-000000000000","order_no":0,"is_deleted":false,"inserted_at":"0001-01-01T00:00:00Z","inserted_by":0,"updated_at":"0001-01-01T00:00:00Z","updated_by":0,"description":"Example","url":"https://example.com","code":"","user_id":7}}`, recorder.Body.String())
 		serviceMock.AssertExpectations(t)
 	})
 
 	t.Run("service error returns database error response", func(t *testing.T) {
 		serviceMock := new(bookmarkHandlerServiceMock)
-		request := &bookmarkHandlerRequestMock{input: input, userID: userID}
-		serviceMock.On("CreateBookmark", mock.Anything, input, userID, []int(nil)).Return(nil, errors.New("insert failed")).Once()
+		request := &bookmarkHandlerRequestMock{input: input}
+		serviceMock.On("CreateBookmark", mock.Anything, input, []int(nil)).Return(nil, errors.New("insert failed")).Once()
 		logger := new(bookmarkHandlerLoggerMock)
 		logger.On("WriteLogError", "insert failed", mock.Anything).Return().Once()
 		recorder := httptest.NewRecorder()

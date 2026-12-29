@@ -128,6 +128,9 @@ func (self *responseUtils) GetErrorDB(err error) (responseCode int, response Res
 	case self.cfgError.ErrorDBEmailExists != "" && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBEmailExists)):
 		responseCode = http.StatusConflict
 		errMsg = self.cfgError.ErrorDBEmailExists
+	case self.cfgError.ErrorDBDuplicateKeyValue != "" && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBDuplicateKeyValue)) && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBBookmarksUserIdUrlKey)):
+		responseCode = http.StatusConflict
+		errMsg = self.cfgError.ErrorDBMsgDuplicateKeyValueBookmark
 	case self.cfgError.ErrorDBRecordNotFound != "" && strings.Contains(errText, strings.ToLower(self.cfgError.ErrorDBRecordNotFound)):
 		responseCode = http.StatusNotFound
 		errMsg = self.cfgError.ErrorDBRecordNotFound

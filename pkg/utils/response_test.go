@@ -205,7 +205,10 @@ func TestGetErrorDB(t *testing.T) {
 	cfg := config.ConfigError{
 		ErrorDBTitle: "Database error", ErrorDBNotDefined: "Database error not defined",
 		ErrorDBUsernameExists: "username already exists", ErrorDBEmailExists: "email already exists",
-		ErrorDBRecordNotFound: "record not found",
+		ErrorDBRecordNotFound:               "record not found",
+		ErrorDBDuplicateKeyValue:            "duplicate key value violates unique constraint",
+		ErrorDBBookmarksUserIdUrlKey:        "bookmarks_user_id_url_key",
+		ErrorDBMsgDuplicateKeyValueBookmark: "This link is exist",
 	}
 	tests := []struct {
 		name    string
@@ -215,6 +218,7 @@ func TestGetErrorDB(t *testing.T) {
 	}{
 		{"username duplicate, case insensitive", errors.New("ERROR: USERNAME ALREADY EXISTS"), 409, cfg.ErrorDBUsernameExists},
 		{"email duplicate", errors.New("email already exists"), 409, cfg.ErrorDBEmailExists},
+		{"bookmark duplicate url", errors.New("duplicate key value violates unique constraint \"bookmarks_user_id_url_key\""), 409, cfg.ErrorDBMsgDuplicateKeyValueBookmark},
 		{"record not found", errors.New("record not found"), 404, cfg.ErrorDBRecordNotFound},
 		{"unmapped database error", errors.New("connection refused"), 500, cfg.ErrorDBNotDefined},
 	}

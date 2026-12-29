@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/pvlearning002/ebvn_assignment/internal/app/dto"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/service"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -46,16 +47,15 @@ func (self *bookmarkHandler) CreateBookmark(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, self.response.GetInputFieldError(err))
 		return
 	}
-	userID, err := self.request.GetIdFromRequest(c)
-	if err != nil {
-		return
-	}
-	bookmark, err := self.bookmarkService.CreateBookmark(c, bookmarkInput, userID)
+	bookmark, err := self.bookmarkService.CreateBookmark(c, bookmarkInput)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
 		resCode, response := self.response.GetErrorDB(err)
 		c.AbortWithStatusJSON(resCode, response)
 		return
 	}
-	c.JSON(http.StatusOK, bookmark)
+	c.JSON(http.StatusOK, &dto.SuccessResponse[model.Bookmark]{
+		Message: "Bookmark added successfully",
+		Data:    *bookmark,
+	})
 }

@@ -3,6 +3,7 @@ package utils
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -17,7 +18,8 @@ type RequestUtils interface {
 	BindUri(c *gin.Context, obj any) error
 	BindQuery(c *gin.Context, obj any) error
 	BindHeader(c *gin.Context, obj any) error
-	GetIdFromRequest(c *gin.Context) (uuid.UUID, error)
+	GetUserIdFromRequest(c *gin.Context) (uuid.UUID, error)
+	GetUserOrderFromRequest(c *gin.Context) (int, error)
 	BindInputFromRequestWithAuth(c *gin.Context, binder BindType) (any, uuid.UUID, error)
 }
 
@@ -52,7 +54,7 @@ func (self *requestUtils) BindHeader(c *gin.Context, obj any) error {
 	return c.ShouldBindHeader(obj)
 }
 
-func (self *requestUtils) GetIdFromRequest(c *gin.Context) (uuid.UUID, error) {
+func (self *requestUtils) GetUserIdFromRequest(c *gin.Context) (uuid.UUID, error) {
 	tokenClaims, exists := c.Get(self.cfg.ClaimsKey)
 	if !exists {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorAuthHeaderMissing())
@@ -79,6 +81,35 @@ func (self *requestUtils) GetIdFromRequest(c *gin.Context) (uuid.UUID, error) {
 		return uuid.Nil, errors.New("invalid Id claim")
 	}
 	return id, nil
+}
+
+func (self *requestUtils) GetUserOrderFromRequest(c *gin.Context) (int, error) {
+	tokenClaims, exists := c.Get(self.cfg.ClaimsKey)
+	if !exists {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorAuthHeaderMissing())
+		return 0, errors.New("authentication claims are missing")
+	}
+	claims, valid := tokenClaims.(jwt.MapClaims)
+	if !valid {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+		return 0, errors.New("invalid JWT claims")
+	}
+	var order int
+	switch claim := claims[self.cfg.UserOrderKey].(type) {
+	case int:
+		order = claim
+	case string:
+		parsedID, err := strconv.Atoi(claim)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+			return 0, err
+		}
+		order = parsedID
+	default:
+		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+		return 0, errors.New("invalid Id claim")
+	}
+	return order, nil
 }
 
 func (self *requestUtils) BindInputFromRequestWithAuth(c *gin.Context, binder BindType) (any, uuid.UUID, error) {

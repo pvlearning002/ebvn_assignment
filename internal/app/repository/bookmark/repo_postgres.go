@@ -1,6 +1,8 @@
 package repository_bookmark
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	"github.com/pvlearning002/ebvn_assignment/internal/config"
@@ -27,9 +29,9 @@ func NewBookmarkRepositoryPostgres(postgresDB utils.PostgresClientUtils, logger 
 	}
 }
 
-func (self *BookmarkRepositoryPostgresImpl) CreateBookmark(bookmark *model.Bookmark, execUser ...int) (*model.Bookmark, error) {
+func (self *BookmarkRepositoryPostgresImpl) CreateBookmark(ctx context.Context, bookmark *model.Bookmark, execUser ...int) (*model.Bookmark, error) {
 	bookmark.SetTraceInfoInserted(execUser...)
-	if err := self.db.Create(bookmark).Error; err != nil {
+	if err := self.db.WithContext(ctx).Create(bookmark).Error; err != nil {
 		return nil, err
 	}
 	return bookmark, nil

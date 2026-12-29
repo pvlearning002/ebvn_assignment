@@ -3,8 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	repo_bookmark "github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark"
@@ -16,8 +18,8 @@ import (
 
 type bookmarkServiceRepoMock struct{ mock.Mock }
 
-func (m *bookmarkServiceRepoMock) CreateBookmark(bookmark *model.Bookmark, execUser ...int) (*model.Bookmark, error) {
-	a := m.Called(bookmark, execUser)
+func (m *bookmarkServiceRepoMock) CreateBookmark(ctx context.Context, bookmark *model.Bookmark, execUser ...int) (*model.Bookmark, error) {
+	a := m.Called(ctx, bookmark, execUser)
 	if a.Get(0) == nil {
 		return nil, a.Error(1)
 	}
@@ -57,6 +59,16 @@ type bookmarkServiceShortenMock struct {
 	mock.Mock
 }
 
+type bookmarkServiceRequestMock struct {
+	utils.RequestUtils
+	mock.Mock
+}
+
+func (m *bookmarkServiceRequestMock) GetUserOrderFromRequest(ctx *gin.Context) (int, error) {
+	a := m.Called(ctx)
+	return a.Int(0), a.Error(1)
+}
+
 func (m *bookmarkServiceShortenMock) CreateShortenLink(ctx context.Context, url string) (*model.ShortenLinkOutput, error) {
 	a := m.Called(ctx, url)
 	if a.Get(0) == nil {
@@ -93,87 +105,102 @@ var _ ShortenURL = (*bookmarkServiceShortenMock)(nil)
 var _ utils.LoggerUtils = (*bookmarkServiceLoggerMock)(nil)
 
 func TestNewBookmarkService(t *testing.T) {
-	got := NewBookmarkService(new(bookmarkServiceRepoMock), new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), new(bookmarkServiceLoggerMock))
+	got := NewBookmarkService(new(bookmarkServiceRepoMock), new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), new(bookmarkServiceRequestMock), new(bookmarkServiceLoggerMock))
 	require.NotNil(t, got)
 	require.IsType(t, &bookmarkService{}, got)
 }
 
 func TestBookmarkService_CreateBookmark(t *testing.T) {
-	ctx := context.Background()
-	userID := uuid.New()
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
 	input := &model.BookmarkInput{Description: "Example", Url: "https://example.com"}
 
-	t.Run("user repository error", func(t *testing.T) {
-		wantErr := errors.New("user lookup failed")
-		userRepo := new(bookmarkServiceUserRepoMock)
+	t.Run("request authentication error", func(t *testing.T) {
+		wantErr := errors.New("authentication claims are missing")
+		request := new(bookmarkServiceRequestMock)
 		logger := new(bookmarkServiceLoggerMock)
-		userRepo.On("GetUserByID", userID).Return(nil, wantErr).Once()
-		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
+		request.On("GetUserOrderFromRequest", ctx).Return(0, wantErr).Once()
+		logger.On("WriteLogError", "Need login to execute this function. "+wantErr.Error(), mock.Anything).Return().Once()
 
-		got, err := NewBookmarkService(new(bookmarkServiceRepoMock), userRepo, new(bookmarkServiceShortenMock), logger).CreateBookmark(ctx, input, userID)
+		got, err := NewBookmarkService(new(bookmarkServiceRepoMock), new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), request, logger).CreateBookmark(ctx, input)
 		require.Nil(t, got)
 		require.ErrorIs(t, err, wantErr)
-		userRepo.AssertExpectations(t)
+		request.AssertExpectations(t)
 		logger.AssertExpectations(t)
 	})
 
 	t.Run("shortener error", func(t *testing.T) {
 		wantErr := errors.New("shortening failed")
-		userRepo := new(bookmarkServiceUserRepoMock)
 		shortener := new(bookmarkServiceShortenMock)
 		repo := new(bookmarkServiceRepoMock)
+		request := new(bookmarkServiceRequestMock)
 		logger := new(bookmarkServiceLoggerMock)
-		userRepo.On("GetUserByID", userID).Return(&model.User{BaseDBColumns: model.BaseDBColumns{OrderNo: 7}}, nil).Once()
+		request.On("GetUserOrderFromRequest", ctx).Return(7, nil).Once()
 		shortener.On("CreateShortenLink", ctx, input.Url).Return(nil, wantErr).Once()
 		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
 
-		got, err := NewBookmarkService(repo, userRepo, shortener, logger).CreateBookmark(ctx, input, userID)
+		got, err := NewBookmarkService(repo, new(bookmarkServiceUserRepoMock), shortener, request, logger).CreateBookmark(ctx, input)
 		require.Nil(t, got)
 		require.ErrorIs(t, err, wantErr)
-		repo.AssertNotCalled(t, "CreateBookmark", mock.Anything, mock.Anything)
-		userRepo.AssertExpectations(t)
+		repo.AssertNotCalled(t, "CreateBookmark", mock.Anything, mock.Anything, mock.Anything)
+		request.AssertExpectations(t)
 		shortener.AssertExpectations(t)
 		logger.AssertExpectations(t)
 	})
 
 	t.Run("repository error", func(t *testing.T) {
 		wantErr := errors.New("insert failed")
-		userRepo := new(bookmarkServiceUserRepoMock)
 		shortener := new(bookmarkServiceShortenMock)
 		repo := new(bookmarkServiceRepoMock)
+		request := new(bookmarkServiceRequestMock)
 		logger := new(bookmarkServiceLoggerMock)
-		userRepo.On("GetUserByID", userID).Return(&model.User{BaseDBColumns: model.BaseDBColumns{OrderNo: 7}}, nil).Once()
-		shortener.On("CreateShortenLink", ctx, input.Url).Return(&model.ShortenLinkOutput{}, nil).Once()
-		repo.On("CreateBookmark", mock.MatchedBy(func(b *model.Bookmark) bool {
-			return b.Description == input.Description && b.Url == input.Url && b.UserId == 7
-		}), []int(nil)).Return(nil, wantErr).Once()
+		request.On("GetUserOrderFromRequest", ctx).Return(7, nil).Once()
+		shortener.On("CreateShortenLink", ctx, input.Url).Return(&model.ShortenLinkOutput{KeyCode: "abc"}, nil).Once()
+		repo.On("CreateBookmark", ctx, mock.MatchedBy(func(b *model.Bookmark) bool {
+			return b.Description == input.Description && b.Url == input.Url && b.UserId == 7 && b.Code == "abc"
+		}), []int{7}).Return(nil, wantErr).Once()
 		logger.On("WriteLogError", wantErr.Error(), mock.Anything).Return().Once()
 
-		got, err := NewBookmarkService(repo, userRepo, shortener, logger).CreateBookmark(ctx, input, userID)
+		got, err := NewBookmarkService(repo, new(bookmarkServiceUserRepoMock), shortener, request, logger).CreateBookmark(ctx, input)
 		require.Nil(t, got)
 		require.ErrorIs(t, err, wantErr)
 		repo.AssertExpectations(t)
-		userRepo.AssertExpectations(t)
+		request.AssertExpectations(t)
 		shortener.AssertExpectations(t)
 		logger.AssertExpectations(t)
 	})
 
 	t.Run("success and forwards executor user", func(t *testing.T) {
-		userRepo := new(bookmarkServiceUserRepoMock)
 		shortener := new(bookmarkServiceShortenMock)
 		repo := new(bookmarkServiceRepoMock)
+		request := new(bookmarkServiceRequestMock)
 		created := &model.Bookmark{Description: input.Description, Url: input.Url, UserId: 7}
-		userRepo.On("GetUserByID", userID).Return(&model.User{BaseDBColumns: model.BaseDBColumns{OrderNo: 7}}, nil).Once()
+		request.On("GetUserOrderFromRequest", ctx).Return(7, nil).Once()
 		shortener.On("CreateShortenLink", ctx, input.Url).Return(&model.ShortenLinkOutput{KeyCode: "abc"}, nil).Once()
-		repo.On("CreateBookmark", mock.MatchedBy(func(b *model.Bookmark) bool {
-			return b.Description == input.Description && b.Url == input.Url && b.UserId == 7
-		}), []int{42}).Return(created, nil).Once()
+		repo.On("CreateBookmark", ctx, mock.MatchedBy(func(b *model.Bookmark) bool {
+			return b.Description == input.Description && b.Url == input.Url && b.UserId == 7 && b.Code == "abc"
+		}), []int{7}).Return(created, nil).Once()
 
-		got, err := NewBookmarkService(repo, userRepo, shortener, new(bookmarkServiceLoggerMock)).CreateBookmark(ctx, input, userID, 42)
+		got, err := NewBookmarkService(repo, new(bookmarkServiceUserRepoMock), shortener, request, new(bookmarkServiceLoggerMock)).CreateBookmark(ctx, input, 42)
 		require.NoError(t, err)
 		require.Same(t, created, got)
 		repo.AssertExpectations(t)
-		userRepo.AssertExpectations(t)
+		request.AssertExpectations(t)
 		shortener.AssertExpectations(t)
 	})
+}
+
+func TestBookmarkService_CreateBookmarkRejectsNonGinContext(t *testing.T) {
+	service := NewBookmarkService(
+		new(bookmarkServiceRepoMock),
+		new(bookmarkServiceUserRepoMock),
+		new(bookmarkServiceShortenMock),
+		new(bookmarkServiceRequestMock),
+		new(bookmarkServiceLoggerMock),
+	)
+
+	got, err := service.CreateBookmark(context.Background(), &model.BookmarkInput{})
+	require.Nil(t, got)
+	require.EqualError(t, err, "request context is not a gin context")
 }

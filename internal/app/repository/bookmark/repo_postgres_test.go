@@ -1,6 +1,7 @@
 package repository_bookmark
 
 import (
+	"context"
 	"errors"
 	"regexp"
 	"testing"
@@ -61,7 +62,7 @@ func TestBookmarkRepositoryPostgres_CreateBookmark(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bookmarks"`)).
 		WillReturnRows(sqlmock.NewRows([]string{"order_no"}).AddRow(1))
 
-	got, err := repo.CreateBookmark(bookmark, 42)
+	got, err := repo.CreateBookmark(context.Background(), bookmark, 42)
 	require.NoError(t, err)
 	require.Same(t, bookmark, got)
 	assert.NotEqual(t, uuid.Nil, got.ID)
@@ -76,7 +77,7 @@ func TestBookmarkRepositoryPostgres_CreateBookmarkDatabaseError(t *testing.T) {
 	wantErr := errors.New("insert failed")
 	mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "bookmarks"`)).WillReturnError(wantErr)
 
-	got, err := repo.CreateBookmark(&model.Bookmark{Url: "https://example.com"})
+	got, err := repo.CreateBookmark(context.Background(), &model.Bookmark{Url: "https://example.com"})
 	assert.Nil(t, got)
 	assert.ErrorIs(t, err, wantErr)
 	require.NoError(t, mock.ExpectationsWereMet())
@@ -179,6 +180,20 @@ func TestBookmarkRepositoryPostgres_DeleteBookmarkNotFound(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestBookmarkRepositoryPostgres_DeleteBookmarkDatabaseError(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	wantErr := errors.New("update failed")
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE id = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(id, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "is_deleted"}).AddRow(id, false))
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "bookmarks"`)).WillReturnError(wantErr)
+
+	err := repo.DeleteBookmark(id, 42)
+	assert.ErrorIs(t, err, wantErr)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestBookmarkRepositoryPostgres_DeleteBookmarkHard(t *testing.T) {
 	repo, mock := newMockBookmarkRepository(t)
 	id := uuid.Must(uuid.NewV7())
@@ -200,5 +215,20 @@ func TestBookmarkRepositoryPostgres_DeleteBookmarkHardNotFound(t *testing.T) {
 
 	err := repo.DeleteBookmarkHard(id)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBookmarkRepositoryPostgres_DeleteBookmarkHardDatabaseError(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	wantErr := errors.New("delete failed")
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE id = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(id, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(id))
+	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "bookmarks" WHERE "bookmarks"."id" = $1`)).
+		WithArgs(id).WillReturnError(wantErr)
+
+	err := repo.DeleteBookmarkHard(id)
+	assert.ErrorIs(t, err, wantErr)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
