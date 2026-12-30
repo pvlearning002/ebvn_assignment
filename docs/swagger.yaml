@@ -1,4 +1,25 @@
 definitions:
+  dto.Pagination:
+    properties:
+      limit:
+        example: 10
+        type: integer
+      page:
+        example: 1
+        type: integer
+      total:
+        example: 100
+        type: integer
+    type: object
+  handler.bookmarkPagingResponse:
+    properties:
+      data:
+        $ref: '#/definitions/model.BookmarkListPaging'
+      message:
+        type: string
+      pagination:
+        $ref: '#/definitions/dto.Pagination'
+    type: object
   model.Bookmark:
     properties:
       code:
@@ -34,6 +55,15 @@ definitions:
     required:
     - description
     - url
+    type: object
+  model.BookmarkListPaging:
+    properties:
+      bookmarks:
+        items:
+          $ref: '#/definitions/model.Bookmark'
+        type: array
+      count:
+        type: integer
     type: object
   model.ShortenLinkInput:
     properties:
@@ -91,6 +121,14 @@ definitions:
       order_no:
         type: integer
       username:
+        type: string
+    type: object
+  utils.ResponseMessage:
+    properties:
+      details: {}
+      error_title:
+        type: string
+      message:
         type: string
     type: object
 host: localhost:8080
@@ -173,6 +211,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Create Bookmark
+      tags:
+      - bookmark
+  /v1/bookmarks_list:
+    get:
+      description: Get a paginated list of the authenticated user's bookmarks.
+      parameters:
+      - description: Page number
+        in: query
+        minimum: 1
+        name: page
+        required: true
+        type: integer
+      - description: Page size
+        in: query
+        maximum: 50
+        minimum: 1
+        name: limit
+        required: true
+        type: integer
+      - description: Search term (filtering is not yet implemented)
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.bookmarkPagingResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ResponseMessage'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ResponseMessage'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ResponseMessage'
+      security:
+      - BearerAuth: []
+      summary: List bookmarks
       tags:
       - bookmark
   /v1/links/redirect/{code}:

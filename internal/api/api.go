@@ -159,4 +159,6 @@ func (self *engine) initRoutes() {
 
 	self.app.POST(self.cfgPaths.PathPostBookmarkCreate, jwtMiddleWare.JWTAuthMiddleware(), bookmarkHandler.CreateBookmark)
 
+	self.app.GET(self.cfgPaths.PathGetBookmarkListPaging, jwtMiddleWare.JWTAuthMiddleware(), bookmarkHandler.GetBookmarksPaging)
+
 }

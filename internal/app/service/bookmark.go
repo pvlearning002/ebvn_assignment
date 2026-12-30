@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/gin-gonic/gin"
+	"github.com/pvlearning002/ebvn_assignment/internal/app/dto"
 	"github.com/pvlearning002/ebvn_assignment/internal/app/model"
 	repo_bookmark "github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark"
 	repository_user "github.com/pvlearning002/ebvn_assignment/internal/app/repository/user"
@@ -13,6 +14,19 @@ import (
 
 type Bookmark interface {
 	CreateBookmark(ctx context.Context, execUser ...int) (*model.Bookmark, error)
+	GetBookmarksPaging(ctx context.Context) (*dto.SuccessResponse[*model.BookmarkListPaging], error)
+}
+
+type InvalidPagingInputError struct {
+	Err error
+}
+
+func (e *InvalidPagingInputError) Error() string {
+	return e.Err.Error()
+}
+
+func (e *InvalidPagingInputError) Unwrap() error {
+	return e.Err
 }
 
 type bookmarkService struct {
@@ -63,4 +77,49 @@ func (self *bookmarkService) CreateBookmark(ctx context.Context, execUser ...int
 		return nil, err
 	}
 	return createdBookmark, nil
+}
+
+func (self *bookmarkService) GetBookmarksPaging(ctx context.Context) (*dto.SuccessResponse[*model.BookmarkListPaging], error) {
+
+	ginCtx, ok := ctx.(*gin.Context)
+	if !ok {
+		return nil, fmt.Errorf("request context is not a gin context")
+	}
+
+	input, _, userOrder, err := self.request.BindInputFromRequestWithAuth(ginCtx, &model.PagingInfo{}, func(c *gin.Context, obj any) error {
+		if err := self.request.BindQuery(c, obj); err != nil {
+			return &InvalidPagingInputError{Err: err}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	paging, ok := input.(*model.PagingInfo)
+	if !ok {
+		return nil, fmt.Errorf("invalid bookmark input")
+	}
+
+	bookmarks, err := self.bookmarkRepo.GetBookmarkPaging(ctx, userOrder, paging)
+	if err != nil {
+		return nil, err
+	}
+	count, err := self.bookmarkRepo.GetBookmarkCount(ctx, userOrder)
+	if err != nil {
+		return nil, err
+	}
+	data := &model.BookmarkListPaging{
+		Bookmarks: bookmarks,
+		Count:     count,
+	}
+	result := &dto.SuccessResponse[*model.BookmarkListPaging]{
+		Data: data,
+		Pagination: &dto.Pagination{
+			Page:  paging.Page,
+			Limit: paging.Limit,
+			Total: count,
+		},
+	}
+	return result, nil
 }

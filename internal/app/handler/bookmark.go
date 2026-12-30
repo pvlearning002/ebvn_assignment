@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -13,6 +14,7 @@ import (
 
 type Bookmark interface {
 	CreateBookmark(c *gin.Context)
+	GetBookmarksPaging(c *gin.Context)
 }
 
 type bookmarkHandler struct {
@@ -21,6 +23,12 @@ type bookmarkHandler struct {
 	request         utils.RequestUtils
 	response        utils.ResponseUtils
 	logger          utils.LoggerUtils
+}
+
+type bookmarkPagingResponse struct {
+	Message    string                    `json:"message,omitempty"`
+	Data       *model.BookmarkListPaging `json:"data,omitempty"`
+	Pagination *dto.Pagination           `json:"pagination,omitempty"`
 }
 
 func NewBookmarkHandler(bookmarkService service.Bookmark,
@@ -55,4 +63,36 @@ func (self *bookmarkHandler) CreateBookmark(c *gin.Context) {
 		Message: "Bookmark added successfully",
 		Data:    *bookmark,
 	})
+}
+
+// GetBookmarksPaging handles the HTTP request for listing bookmarks.
+// @Summary List bookmarks
+// @Description Get a paginated list of the authenticated user's bookmarks.
+// @Tags bookmark
+// @Security BearerAuth
+// @Produce application/json
+// @Param page query int true "Page number" minimum(1)
+// @Param limit query int true "Page size" minimum(1) maximum(50)
+// @Param search query string false "Search term (filtering is not yet implemented)"
+// @Success 200 {object} bookmarkPagingResponse
+// @Failure 400 {object} utils.ResponseMessage
+// @Failure 401 {object} utils.ResponseMessage
+// @Failure 500 {object} utils.ResponseMessage
+// @Router /v1/bookmarks_list [get]
+func (self *bookmarkHandler) GetBookmarksPaging(c *gin.Context) {
+	result, err := self.bookmarkService.GetBookmarksPaging(c)
+	if err != nil {
+		self.logger.WriteLogError(err.Error())
+		if c.IsAborted() {
+			return
+		}
+		var inputErr *service.InvalidPagingInputError
+		if errors.As(err, &inputErr) {
+			c.AbortWithStatusJSON(http.StatusBadRequest, self.response.GetInputFieldError(inputErr.Err))
+			return
+		}
+		c.AbortWithStatusJSON(http.StatusInternalServerError, self.response.GetErrorInternalServer())
+		return
+	}
+	c.JSON(http.StatusOK, result)
 }

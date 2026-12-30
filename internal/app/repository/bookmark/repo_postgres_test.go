@@ -56,6 +56,57 @@ func TestNewBookmarkRepositoryPostgres(t *testing.T) {
 	assert.IsType(t, &BookmarkRepositoryPostgresImpl{}, repo)
 }
 
+func TestBookmarkRepositoryPostgres_GetBookmarkPaging(t *testing.T) {
+	query := regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE user_id = $1 ORDER BY order_no DESC LIMIT $2 OFFSET $3`)
+	t.Run("success", func(t *testing.T) {
+		repo, mock := newMockBookmarkRepository(t)
+		id := uuid.New()
+		mock.ExpectQuery(query).WithArgs(7, 10, 10).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "description", "user_id"}).AddRow(id, "Example", 7))
+
+		got, err := repo.GetBookmarkPaging(context.Background(), 7, &model.PagingInfo{Page: 2, Limit: 10})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, id, got[0].ID)
+		assert.Equal(t, "Example", got[0].Description)
+		assert.Equal(t, 7, got[0].UserId)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("database error", func(t *testing.T) {
+		repo, mock := newMockBookmarkRepository(t)
+		wantErr := errors.New("list failed")
+		mock.ExpectQuery(query).WithArgs(7, 10, 10).WillReturnError(wantErr)
+
+		got, err := repo.GetBookmarkPaging(context.Background(), 7, &model.PagingInfo{Page: 2, Limit: 10})
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, wantErr)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestBookmarkRepositoryPostgres_GetBookmarkCount(t *testing.T) {
+	query := regexp.QuoteMeta(`SELECT count(*) FROM "bookmarks" WHERE user_id = $1`)
+	t.Run("success", func(t *testing.T) {
+		repo, mock := newMockBookmarkRepository(t)
+		mock.ExpectQuery(query).WithArgs(7).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(12))
+
+		got, err := repo.GetBookmarkCount(context.Background(), 7)
+		require.NoError(t, err)
+		assert.EqualValues(t, 12, got)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("database error", func(t *testing.T) {
+		repo, mock := newMockBookmarkRepository(t)
+		wantErr := errors.New("count failed")
+		mock.ExpectQuery(query).WithArgs(7).WillReturnError(wantErr)
+
+		got, err := repo.GetBookmarkCount(context.Background(), 7)
+		assert.Zero(t, got)
+		assert.ErrorIs(t, err, wantErr)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
 func TestBookmarkRepositoryPostgres_CreateBookmark(t *testing.T) {
 	repo, mock := newMockBookmarkRepository(t)
 	bookmark := &model.Bookmark{Description: "Example", Url: "https://example.com", Code: "example", UserId: 7}

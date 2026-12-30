@@ -93,3 +93,23 @@ func (self *BookmarkRepositoryPostgresImpl) DeleteBookmarkHardByOrderNo(orderNo 
 	}
 	return self.db.Delete(&bookmark).Error
 }
+
+func (self *BookmarkRepositoryPostgresImpl) GetBookmarkPaging(ctx context.Context, userOrder int, paging *model.PagingInfo) ([]*model.Bookmark, error) {
+	offset := (paging.Page - 1) * paging.Limit
+	bookmarks := make([]*model.Bookmark, 0, paging.Limit)
+	err := self.db.WithContext(ctx).Where("user_id = ?", userOrder).Order("order_no DESC").Offset(offset).Limit(paging.Limit).Find(&bookmarks).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return bookmarks, nil
+}
+
+func (self *BookmarkRepositoryPostgresImpl) GetBookmarkCount(ctx context.Context, userOrder int) (int64, error) {
+	var result int64
+	err := self.db.WithContext(ctx).Model(&model.Bookmark{}).Where("user_id = ?", userOrder).Count(&result).Error
+	if err != nil {
+		return 0, err
+	}
+	return result, nil
+}

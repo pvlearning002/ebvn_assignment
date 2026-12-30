@@ -74,15 +74,16 @@ func CreateNewConfigStatus() *ConfigStatus {
 
 /* Status API Paths */
 type ConfigPaths struct {
-	PathSwagger            string `default:"/swagger/*any" envconfig:"PATH_GET_GEN_PASS_SWAGGER"`
-	PathGetGenPass         string `default:"/genpass" envconfig:"PATH_GET_GEN_PASS"`
-	PathGetHealthCheck     string `default:"/health" envconfig:"PATH_GET_HEALTH_CHECK"`
-	PathPostShortenURL     string `default:"/v1/links/shorten" envconfig:"PATH_POST_SHORTEN_URL"`
-	PathGetURL             string `default:"/v1/links/redirect/:code" envconfig:"PATH_GET_URL"`
-	PathPostUserRegister   string `default:"/v1/users/register" envconfig:"PATH_POST_USER_REGISTER"`
-	PathPostUserLogin      string `default:"/v1/users/login" envconfig:"PATH_POST_USER_LOGIN"`
-	PathGetSelfInfo        string `default:"/v1/users/selfinfo" envconfig:"PATH_GET_SELF_INFO"`
-	PathPostBookmarkCreate string `default:"/v1/bookmarks" envconfig:"PATH_POST_BOOKMARK_CREATE"`
+	PathSwagger               string `default:"/swagger/*any" envconfig:"PATH_GET_GEN_PASS_SWAGGER"`
+	PathGetGenPass            string `default:"/genpass" envconfig:"PATH_GET_GEN_PASS"`
+	PathGetHealthCheck        string `default:"/health" envconfig:"PATH_GET_HEALTH_CHECK"`
+	PathPostShortenURL        string `default:"/v1/links/shorten" envconfig:"PATH_POST_SHORTEN_URL"`
+	PathGetURL                string `default:"/v1/links/redirect/:code" envconfig:"PATH_GET_URL"`
+	PathPostUserRegister      string `default:"/v1/users/register" envconfig:"PATH_POST_USER_REGISTER"`
+	PathPostUserLogin         string `default:"/v1/users/login" envconfig:"PATH_POST_USER_LOGIN"`
+	PathGetSelfInfo           string `default:"/v1/users/selfinfo" envconfig:"PATH_GET_SELF_INFO"`
+	PathPostBookmarkCreate    string `default:"/v1/bookmarks" envconfig:"PATH_POST_BOOKMARK_CREATE"`
+	PathGetBookmarkListPaging string `default:"/v1/bookmarks_list" envconfig:"PATH_POST_BOOKMARK_LIST"`
 }
 
 func NewConfigPaths() (*ConfigPaths, error) {

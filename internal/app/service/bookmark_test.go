@@ -50,6 +50,17 @@ func (m *bookmarkServiceRepoMock) DeleteBookmarkHard(id uuid.UUID, execUser ...i
 func (m *bookmarkServiceRepoMock) DeleteBookmarkHardByOrderNo(orderNo int, execUser ...int) error {
 	panic("unexpected call")
 }
+func (m *bookmarkServiceRepoMock) GetBookmarkPaging(ctx context.Context, userOrder int, paging *model.PagingInfo) ([]*model.Bookmark, error) {
+	a := m.Called(ctx, userOrder, paging)
+	if a.Get(0) == nil {
+		return nil, a.Error(1)
+	}
+	return a.Get(0).([]*model.Bookmark), a.Error(1)
+}
+func (m *bookmarkServiceRepoMock) GetBookmarkCount(ctx context.Context, userOrder int) (int64, error) {
+	a := m.Called(ctx, userOrder)
+	return a.Get(0).(int64), a.Error(1)
+}
 
 type bookmarkServiceUserRepoMock struct {
 	repository_user.UserRepository
@@ -271,4 +282,103 @@ func TestBookmarkService_CreateBookmarkRejectsNonGinContext(t *testing.T) {
 	got, err := service.CreateBookmark(context.Background())
 	require.Nil(t, got)
 	require.EqualError(t, err, "request context is not a gin context")
+}
+
+func TestBookmarkService_GetBookmarksPaging(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := config.Config{ClaimsKey: "claims", UserIDKey: "sub", UserOrderKey: "order"}
+	tests := []struct {
+		name       string
+		query      string
+		wantSearch string
+		wantErr    bool
+	}{
+		{name: "without search", query: "?page=1&limit=10"},
+		{name: "with search", query: "?page=1&limit=10&search=hello", wantSearch: "hello"},
+		{name: "invalid page", query: "?page=0&limit=10", wantErr: true},
+		{name: "limit too high", query: "?page=1&limit=51", wantErr: true},
+		{name: "invalid page type", query: "?page=abc&limit=10", wantErr: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/bookmarks_list"+tc.query, nil)
+			ctx.Set(cfg.ClaimsKey, jwt.MapClaims{"sub": uuid.New().String(), "order": float64(1)})
+			repo := new(bookmarkServiceRepoMock)
+			if !tc.wantErr {
+				repo.On("GetBookmarkPaging", ctx, 1, &model.PagingInfo{Page: 1, Limit: 10, Search: tc.wantSearch}).
+					Return([]*model.Bookmark{{Description: "example"}}, nil).Once()
+				repo.On("GetBookmarkCount", ctx, 1).Return(int64(1), nil).Once()
+			}
+			svc := NewBookmarkService(repo, new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), utils.NewRequestUtils(cfg, config.ConfigError{}), new(bookmarkServiceLoggerMock))
+
+			got, err := svc.GetBookmarksPaging(ctx)
+			if tc.wantErr {
+				var inputErr *InvalidPagingInputError
+				require.ErrorAs(t, err, &inputErr)
+				require.EqualError(t, err, inputErr.Err.Error())
+				require.Equal(t, inputErr.Err, errors.Unwrap(err))
+				require.Nil(t, got)
+				repo.AssertNotCalled(t, "GetBookmarkPaging", mock.Anything, mock.Anything, mock.Anything)
+				repo.AssertNotCalled(t, "GetBookmarkCount", mock.Anything, mock.Anything)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, "example", got.Data.Bookmarks[0].Description)
+				require.EqualValues(t, 1, got.Data.Count)
+				require.Equal(t, 1, got.Pagination.Page)
+				require.Equal(t, 10, got.Pagination.Limit)
+				require.EqualValues(t, 1, got.Pagination.Total)
+				repo.AssertExpectations(t)
+			}
+		})
+	}
+}
+
+func TestBookmarkService_GetBookmarksPagingErrors(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Run("non-Gin context", func(t *testing.T) {
+		svc := NewBookmarkService(new(bookmarkServiceRepoMock), new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), new(bookmarkServiceRequestMock), new(bookmarkServiceLoggerMock))
+		result, err := svc.GetBookmarksPaging(context.Background())
+		require.Nil(t, result)
+		require.EqualError(t, err, "request context is not a gin context")
+	})
+	t.Run("unexpected input type", func(t *testing.T) {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		request := new(bookmarkServiceRequestMock)
+		request.On("BindInputFromRequestWithAuth", ctx, mock.AnythingOfType("*model.PagingInfo"), mock.Anything).
+			Return(map[string]any{}, uuid.New(), 7, nil).Once()
+		repo := new(bookmarkServiceRepoMock)
+		svc := NewBookmarkService(repo, new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), request, new(bookmarkServiceLoggerMock))
+		result, err := svc.GetBookmarksPaging(ctx)
+		require.Nil(t, result)
+		require.EqualError(t, err, "invalid bookmark input")
+		repo.AssertNotCalled(t, "GetBookmarkPaging", mock.Anything, mock.Anything, mock.Anything)
+		request.AssertExpectations(t)
+	})
+	for _, stage := range []string{"list", "count"} {
+		t.Run(stage+" database error", func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			paging := &model.PagingInfo{Page: 1, Limit: 10}
+			request := new(bookmarkServiceRequestMock)
+			request.On("BindInputFromRequestWithAuth", ctx, mock.AnythingOfType("*model.PagingInfo"), mock.Anything).
+				Return(paging, uuid.New(), 7, nil).Once()
+			wantErr := errors.New(stage + " failed")
+			repo := new(bookmarkServiceRepoMock)
+			if stage == "list" {
+				repo.On("GetBookmarkPaging", ctx, 7, paging).Return(nil, wantErr).Once()
+			} else {
+				repo.On("GetBookmarkPaging", ctx, 7, paging).Return([]*model.Bookmark{}, nil).Once()
+				repo.On("GetBookmarkCount", ctx, 7).Return(int64(0), wantErr).Once()
+			}
+			svc := NewBookmarkService(repo, new(bookmarkServiceUserRepoMock), new(bookmarkServiceShortenMock), request, new(bookmarkServiceLoggerMock))
+			result, err := svc.GetBookmarksPaging(ctx)
+			require.Nil(t, result)
+			require.ErrorIs(t, err, wantErr)
+			if stage == "list" {
+				repo.AssertNotCalled(t, "GetBookmarkCount", mock.Anything, mock.Anything)
+			}
+			repo.AssertExpectations(t)
+			request.AssertExpectations(t)
+		})
+	}
 }
