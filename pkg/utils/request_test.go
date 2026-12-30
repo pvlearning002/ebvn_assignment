@@ -2,6 +2,7 @@ package utils
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -117,7 +118,12 @@ func TestRequestUtils_GetUserOrderFromRequest(t *testing.T) {
 		{name: "missing claims", wantError: "authentication claims are missing", wantBody: `{"error_title":"Error","message":"missing claims"}`},
 		{name: "wrong claims type", setClaims: true, claims: "invalid", wantError: "invalid JWT claims", wantBody: `{"error_title":"Error","message":"invalid token"}`},
 		{name: "missing order", setClaims: true, claims: jwt.MapClaims{}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
-		{name: "wrong order type", setClaims: true, claims: jwt.MapClaims{"order": float64(7)}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "wrong order type", setClaims: true, claims: jwt.MapClaims{"order": true}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "numeric JWT order", setClaims: true, claims: jwt.MapClaims{"order": float64(1)}, wantOrder: 1},
+		{name: "fractional order", setClaims: true, claims: jwt.MapClaims{"order": 1.5}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "overflowing order", setClaims: true, claims: jwt.MapClaims{"order": math.MaxFloat64}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "infinite order", setClaims: true, claims: jwt.MapClaims{"order": math.Inf(1)}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
+		{name: "NaN order", setClaims: true, claims: jwt.MapClaims{"order": math.NaN()}, wantError: "invalid Id claim", wantBody: `{"error_title":"Error","message":"invalid token"}`},
 		{name: "invalid string order", setClaims: true, claims: jwt.MapClaims{"order": "bad"}, wantError: "invalid syntax", wantBody: `{"error_title":"Error","message":"invalid token"}`},
 		{name: "integer order", setClaims: true, claims: jwt.MapClaims{"order": 7}, wantOrder: 7},
 		{name: "string order", setClaims: true, claims: jwt.MapClaims{"order": "42"}, wantOrder: 42},
@@ -146,13 +152,13 @@ func TestRequestUtils_GetUserOrderFromRequest(t *testing.T) {
 
 func TestRequestUtils_BindInputFromRequestWithAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	cfg := config.Config{ClaimsKey: "claims", UserIDKey: "sub"}
+	cfg := config.Config{ClaimsKey: "claims", UserIDKey: "sub", UserOrderKey: "order"}
 	request := NewRequestUtils(cfg, config.ConfigError{})
 	userID := uuid.New()
 	bindErr := errors.New("binding failed")
 	bind := func(_ *gin.Context, obj any) error {
-		input := obj.(map[string]any)
-		input["name"] = "alice"
+		input := obj.(*map[string]any)
+		(*input)["name"] = "alice"
 		return nil
 	}
 	tests := []struct {
@@ -161,6 +167,7 @@ func TestRequestUtils_BindInputFromRequestWithAuth(t *testing.T) {
 		claims    any
 		setClaims bool
 		wantID    uuid.UUID
+		wantOrder int
 		wantError string
 	}{
 		{name: "nil binder", wantError: "request binder is nil"},
@@ -168,10 +175,11 @@ func TestRequestUtils_BindInputFromRequestWithAuth(t *testing.T) {
 		{name: "missing claims", binder: bind, wantError: "authentication claims are missing"},
 		{name: "wrong claims type", binder: bind, setClaims: true, claims: "invalid", wantError: "invalid JWT claims"},
 		{name: "missing id", binder: bind, setClaims: true, claims: jwt.MapClaims{}, wantError: "invalid Id claim"},
+		{name: "missing order", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": userID.String()}, wantID: uuid.Nil, wantError: "invalid Id claim"},
 		{name: "wrong id type", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": 1}, wantError: "invalid Id claim"},
 		{name: "invalid uuid", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": "bad"}, wantError: "invalid UUID length"},
-		{name: "string id", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": userID.String()}, wantID: userID},
-		{name: "uuid id", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": userID}, wantID: userID},
+		{name: "string id", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": userID.String(), "order": 7}, wantID: userID, wantOrder: 7},
+		{name: "uuid id", binder: bind, setClaims: true, claims: jwt.MapClaims{"sub": userID, "order": "42"}, wantID: userID, wantOrder: 42},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -179,14 +187,16 @@ func TestRequestUtils_BindInputFromRequestWithAuth(t *testing.T) {
 			if tc.setClaims {
 				ctx.Set(cfg.ClaimsKey, tc.claims)
 			}
-			got, id, err := request.BindInputFromRequestWithAuth(ctx, tc.binder)
+			input := map[string]any{}
+			got, id, order, err := request.BindInputFromRequestWithAuth(ctx, &input, tc.binder)
 			require.Equal(t, tc.wantID, id)
+			require.Equal(t, tc.wantOrder, order)
 			if tc.wantError != "" {
 				require.ErrorContains(t, err, tc.wantError)
 				require.Nil(t, got)
 			} else {
 				require.NoError(t, err)
-				require.Equal(t, map[string]any{"name": "alice"}, got)
+				require.Equal(t, &map[string]any{"name": "alice"}, got)
 			}
 		})
 	}

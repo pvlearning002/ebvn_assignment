@@ -41,15 +41,12 @@ func NewBookmarkHandler(bookmarkService service.Bookmark,
 // @Failure 500 {object} map[string]string
 // @Router /v1/bookmarks [post]
 func (self *bookmarkHandler) CreateBookmark(c *gin.Context) {
-	bookmarkInput := &model.BookmarkInput{}
-	if err := self.request.BindBody(c, bookmarkInput); err != nil {
-		self.logger.WriteLogError(err.Error())
-		c.AbortWithStatusJSON(http.StatusBadRequest, self.response.GetInputFieldError(err))
-		return
-	}
-	bookmark, err := self.bookmarkService.CreateBookmark(c, bookmarkInput)
+	bookmark, err := self.bookmarkService.CreateBookmark(c)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())
+		if c.IsAborted() {
+			return
+		}
 		resCode, response := self.response.GetErrorDB(err)
 		c.AbortWithStatusJSON(resCode, response)
 		return

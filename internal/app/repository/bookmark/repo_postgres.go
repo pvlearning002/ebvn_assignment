@@ -68,9 +68,27 @@ func (self *BookmarkRepositoryPostgresImpl) DeleteBookmark(id uuid.UUID, execUse
 	return self.db.Save(&bookmark).Error
 }
 
+func (self *BookmarkRepositoryPostgresImpl) DeleteBookmarkByOrderNo(orderNo int, execUser ...int) error {
+	var bookmark model.Bookmark
+	if err := self.db.Where("order_no = ?", orderNo).First(&bookmark).Error; err != nil {
+		return err
+	}
+	bookmark.IsDeleted = true
+	bookmark.SetTraceInfoUpdated(execUser...)
+	return self.db.Save(&bookmark).Error
+}
+
 func (self *BookmarkRepositoryPostgresImpl) DeleteBookmarkHard(id uuid.UUID, execUser ...int) error {
 	var bookmark model.Bookmark
 	if err := self.db.Where("id = ?", id).First(&bookmark).Error; err != nil {
+		return err
+	}
+	return self.db.Delete(&bookmark).Error
+}
+
+func (self *BookmarkRepositoryPostgresImpl) DeleteBookmarkHardByOrderNo(orderNo int, execUser ...int) error {
+	var bookmark model.Bookmark
+	if err := self.db.Where("order_no = ?", orderNo).First(&bookmark).Error; err != nil {
 		return err
 	}
 	return self.db.Delete(&bookmark).Error

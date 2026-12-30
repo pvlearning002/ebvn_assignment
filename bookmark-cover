@@ -1,0 +1,24 @@
+mode: atomic
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:22.2,29.1 2 21
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:33.2,34.72 2 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:35.3,36.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:37.2,37.22 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:41.2,42.101 2 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:43.3,44.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:45.2,45.23 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:49.2,50.112 2 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:51.3,52.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:53.2,53.23 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:57.2,59.1 2 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:62.2,63.75 2 3
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:64.3,65.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:66.2,68.38 3 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:72.2,73.86 2 3
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:74.3,75.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:76.2,78.38 3 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:82.2,83.75 2 3
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:84.3,85.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:86.2,86.40 1 2
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:90.2,91.86 2 3
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:92.3,93.1 1 1
+github.com/pvlearning002/ebvn_assignment/internal/app/repository/bookmark/repo_postgres.go:94.2,94.40 1 2

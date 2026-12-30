@@ -12,7 +12,7 @@ import (
 )
 
 type Bookmark interface {
-	CreateBookmark(ctx context.Context, bookmarkInput *model.BookmarkInput, execUser ...int) (*model.Bookmark, error)
+	CreateBookmark(ctx context.Context, execUser ...int) (*model.Bookmark, error)
 }
 
 type bookmarkService struct {
@@ -28,16 +28,22 @@ func NewBookmarkService(bookmarkRepo repo_bookmark.BookmarkRepository, userRepo 
 	return &bookmarkService{bookmarkRepo: bookmarkRepo, userRepo: userRepo, shortenURLService: shortenURLService, request: request, logger: logger}
 }
 
-func (self *bookmarkService) CreateBookmark(ctx context.Context, bookmarkInput *model.BookmarkInput, execUser ...int) (*model.Bookmark, error) {
+func (self *bookmarkService) CreateBookmark(ctx context.Context, execUser ...int) (*model.Bookmark, error) {
 	ginCtx, ok := ctx.(*gin.Context)
 	if !ok {
 		return nil, fmt.Errorf("request context is not a gin context")
 	}
-	userOrder, err := self.request.GetUserOrderFromRequest(ginCtx)
+
+	input, _, userOrder, err := self.request.BindInputFromRequestWithAuth(ginCtx, &model.BookmarkInput{}, self.request.BindBody)
 	if err != nil {
-		self.logger.WriteLogError("Need login to execute this function. " + err.Error())
 		return nil, err
 	}
+
+	bookmarkInput, ok := input.(*model.BookmarkInput)
+	if !ok {
+		return nil, fmt.Errorf("invalid bookmark input")
+	}
+
 	shorten_url, err := self.shortenURLService.CreateShortenLink(ctx, bookmarkInput.Url)
 	if err != nil {
 		self.logger.WriteLogError(err.Error())

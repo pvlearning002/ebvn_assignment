@@ -13,5 +13,7 @@ type BookmarkRepository interface {
 	GetBookmarkByOrderNo(orderNo int) (*model.Bookmark, error)
 	UpdateBookmark(bookmark *model.Bookmark, execUser ...int) error
 	DeleteBookmark(id uuid.UUID, execUser ...int) error
+	DeleteBookmarkByOrderNo(orderNo int, execUser ...int) error
 	DeleteBookmarkHard(id uuid.UUID, execUser ...int) error
+	DeleteBookmarkHardByOrderNo(orderNo int, execUser ...int) error
 }

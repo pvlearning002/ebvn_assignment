@@ -194,6 +194,42 @@ func TestBookmarkRepositoryPostgres_DeleteBookmarkDatabaseError(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestBookmarkRepositoryPostgres_DeleteBookmarkByOrderNo(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE order_no = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(42, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "order_no", "is_deleted"}).AddRow(id, 42, false))
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "bookmarks"`)).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	require.NoError(t, repo.DeleteBookmarkByOrderNo(42, 7))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBookmarkRepositoryPostgres_DeleteBookmarkByOrderNoNotFound(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE order_no = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(42, 1).WillReturnRows(sqlmock.NewRows([]string{"id", "order_no"}))
+
+	err := repo.DeleteBookmarkByOrderNo(42)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBookmarkRepositoryPostgres_DeleteBookmarkByOrderNoDatabaseError(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	wantErr := errors.New("update failed")
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE order_no = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(42, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "order_no", "is_deleted"}).AddRow(id, 42, false))
+	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "bookmarks"`)).WillReturnError(wantErr)
+
+	err := repo.DeleteBookmarkByOrderNo(42, 7)
+	assert.ErrorIs(t, err, wantErr)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestBookmarkRepositoryPostgres_DeleteBookmarkHard(t *testing.T) {
 	repo, mock := newMockBookmarkRepository(t)
 	id := uuid.Must(uuid.NewV7())
@@ -229,6 +265,44 @@ func TestBookmarkRepositoryPostgres_DeleteBookmarkHardDatabaseError(t *testing.T
 		WithArgs(id).WillReturnError(wantErr)
 
 	err := repo.DeleteBookmarkHard(id)
+	assert.ErrorIs(t, err, wantErr)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBookmarkRepositoryPostgres_DeleteBookmarkHardByOrderNo(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE order_no = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(42, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "order_no"}).AddRow(id, 42))
+	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "bookmarks" WHERE "bookmarks"."id" = $1`)).
+		WithArgs(id).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	require.NoError(t, repo.DeleteBookmarkHardByOrderNo(42, 7))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBookmarkRepositoryPostgres_DeleteBookmarkHardByOrderNoNotFound(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE order_no = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(42, 1).WillReturnRows(sqlmock.NewRows([]string{"id", "order_no"}))
+
+	err := repo.DeleteBookmarkHardByOrderNo(42)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestBookmarkRepositoryPostgres_DeleteBookmarkHardByOrderNoDatabaseError(t *testing.T) {
+	repo, mock := newMockBookmarkRepository(t)
+	id := uuid.Must(uuid.NewV7())
+	wantErr := errors.New("delete failed")
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT * FROM "bookmarks" WHERE order_no = $1 ORDER BY "bookmarks"."id" LIMIT $2`)).
+		WithArgs(42, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "order_no"}).AddRow(id, 42))
+	mock.ExpectExec(regexp.QuoteMeta(`DELETE FROM "bookmarks" WHERE "bookmarks"."id" = $1`)).
+		WithArgs(id).WillReturnError(wantErr)
+
+	err := repo.DeleteBookmarkHardByOrderNo(42)
 	assert.ErrorIs(t, err, wantErr)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

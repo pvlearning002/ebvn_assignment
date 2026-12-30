@@ -20,7 +20,7 @@ type RequestUtils interface {
 	BindHeader(c *gin.Context, obj any) error
 	GetUserIdFromRequest(c *gin.Context) (uuid.UUID, error)
 	GetUserOrderFromRequest(c *gin.Context) (int, error)
-	BindInputFromRequestWithAuth(c *gin.Context, binder BindType) (any, uuid.UUID, error)
+	BindInputFromRequestWithAuth(c *gin.Context, obj any, binder BindType) (any, uuid.UUID, int, error)
 }
 
 type requestUtils struct {
@@ -98,6 +98,13 @@ func (self *requestUtils) GetUserOrderFromRequest(c *gin.Context) (int, error) {
 	switch claim := claims[self.cfg.UserOrderKey].(type) {
 	case int:
 		order = claim
+	case float64:
+		parsedOrder, err := strconv.Atoi(strconv.FormatFloat(claim, 'f', -1, 64))
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
+			return 0, errors.New("invalid order claim")
+		}
+		order = parsedOrder
 	case string:
 		parsedID, err := strconv.Atoi(claim)
 		if err != nil {
@@ -107,43 +114,29 @@ func (self *requestUtils) GetUserOrderFromRequest(c *gin.Context) (int, error) {
 		order = parsedID
 	default:
 		c.AbortWithStatusJSON(http.StatusUnauthorized, self.response.GetErrorJWTInvalid())
-		return 0, errors.New("invalid Id claim")
+		return 0, errors.New("invalid order claim")
 	}
 	return order, nil
 }
 
-func (self *requestUtils) BindInputFromRequestWithAuth(c *gin.Context, binder BindType) (any, uuid.UUID, error) {
+func (self *requestUtils) BindInputFromRequestWithAuth(c *gin.Context, obj any, binder BindType) (any, uuid.UUID, int, error) {
 	if binder == nil {
-		return nil, uuid.Nil, errors.New("request binder is nil")
+		return nil, uuid.Nil, 0, errors.New("request binder is nil")
 	}
-	obj := map[string]any{}
+
 	if err := binder(c, obj); err != nil {
-		return nil, uuid.Nil, err
+		return nil, uuid.Nil, 0, err
 	}
-	claims, exists := c.Get(self.cfg.ClaimsKey)
-	if !exists {
-		return nil, uuid.Nil, errors.New("authentication claims are missing")
+
+	user_id, err := self.GetUserIdFromRequest(c)
+	if err != nil {
+		return nil, uuid.Nil, 0, err
 	}
-	jwtClaims, ok := claims.(jwt.MapClaims)
-	if !ok {
-		return nil, uuid.Nil, errors.New("invalid JWT claims")
+
+	user_order, err := self.GetUserOrderFromRequest(c)
+	if err != nil {
+		return nil, uuid.Nil, 0, err
 	}
-	claim, exists := jwtClaims[self.cfg.UserIDKey]
-	if !exists {
-		return nil, uuid.Nil, errors.New("invalid Id claim")
-	}
-	var id uuid.UUID
-	switch value := claim.(type) {
-	case string:
-		parsedID, err := uuid.Parse(value)
-		if err != nil {
-			return nil, uuid.Nil, err
-		}
-		id = parsedID
-	case uuid.UUID:
-		id = value
-	default:
-		return nil, uuid.Nil, errors.New("invalid Id claim")
-	}
-	return obj, id, nil
+
+	return obj, user_id, user_order, nil
 }
